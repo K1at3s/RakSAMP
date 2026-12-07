@@ -62,7 +62,7 @@
       <Optimization>MaxSpeed</Optimization>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <OmitFramePointers>true</OmitFramePointers>
-      <AdditionalIncludeDirectories>./;../../raknet/;../../raknet/SAMP/;sqlite3/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>./;../../raknet/;../../raknet/SAMP/;sqlite3/;..\vendor\imgui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;_CRT_SECURE_NO_DEPRECATE;RAKSAMP_CLIENT;%(PreprocessorDefinitions);WINDOWS_IGNORE_PACKING_MISMATCH;WIN32_LEAN_AND_MEAN;_WINSOCK_DEPRECATED_NO_WARNINGS</PreprocessorDefinitions>
       <ExceptionHandling>Sync</ExceptionHandling>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
@@ -78,7 +78,7 @@
       <LinkLibraryDependencies>true</LinkLibraryDependencies>
     </ProjectReference>
     <Link>
-      <AdditionalDependencies>ws2_32.lib;comctl32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>ws2_32.lib;comctl32.lib;d3d11.lib;dxgi.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
       <AdditionalLibraryDirectories>sqlite3/;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
@@ -101,8 +101,8 @@
       <IntrinsicFunctions>false</IntrinsicFunctions>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <OmitFramePointers>true</OmitFramePointers>
-      <AdditionalIncludeDirectories>./;../../raknet/;../../raknet/SAMP/;sqlite3/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;DEBUG;_CRT_SECURE_NO_WARNINGS;RAKSAMP_CLIENT;_RAKNET_THREADSAFE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>./;../../raknet/;../../raknet/SAMP/;sqlite3/;..\vendor\imgui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;DEBUG;_CRT_SECURE_NO_WARNINGS;RAKSAMP_CLIENT;_RAKNET_THREADSAFE;%(PreprocessorDefinitions);WINDOWS_IGNORE_PACKING_MISMATCH;WIN32_LEAN_AND_MEAN;_WINSOCK_DEPRECATED_NO_WARNINGS</PreprocessorDefinitions>
       <ExceptionHandling>Sync</ExceptionHandling>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <StructMemberAlignment>Default</StructMemberAlignment>
@@ -114,7 +114,7 @@
       <AdditionalOptions>/source-charset:windows-1254 /execution-charset:windows-1254 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>ws2_32.lib;comctl32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>ws2_32.lib;comctl32.lib;d3d11.lib;dxgi.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>$(OutDir)$(TargetName)$(TargetExt)</OutputFile>
       <AdditionalLibraryDirectories>sqlite3/;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <GenerateDebugInformation>true</GenerateDebugInformation>
@@ -170,10 +170,14 @@
     <ClCompile Include="..\..\raknet\TableSerializer.cpp" />
     <ClCompile Include="..\..\raknet\_findfirst.cpp" />
     <ClCompile Include="..\..\tinyxml\tinystr.cpp" />
-    <ClCompile Include="..\..\tinyxml\tinyxml.cpp" />
+    <ClCompile Include="..\..\tinyxml\tinyxml.cpp">
+      <DisableSpecificWarnings>4477;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
     <ClCompile Include="..\..\tinyxml\tinyxmlerror.cpp" />
     <ClCompile Include="..\..\tinyxml\tinyxmlparser.cpp" />
-    <ClCompile Include="cmds.cpp" />
+    <ClCompile Include="cmds.cpp">
+      <DisableSpecificWarnings>4828;4566;4876;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
     <ClCompile Include="console.cpp" />
     <ClCompile Include="localplayer.cpp" />
     <ClCompile Include="main.cpp" />
@@ -182,7 +186,37 @@
     <ClCompile Include="netgame.cpp" />
     <ClCompile Include="netrpc.cpp" />
     <ClCompile Include="rcon.cpp" />
-    <ClCompile Include="Security.cpp" />
+    <ClCompile Include="Security.cpp">
+      <DisableSpecificWarnings>4828;4566;4876;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <ClCompile Include="..\vendor\imgui\imgui.cpp">
+      <StructMemberAlignment>Default</StructMemberAlignment>
+      <AdditionalOptions>/source-charset:utf-8 /execution-charset:utf-8</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="..\vendor\imgui\imgui_draw.cpp">
+      <StructMemberAlignment>Default</StructMemberAlignment>
+      <AdditionalOptions>/source-charset:utf-8 /execution-charset:utf-8</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="..\vendor\imgui\imgui_tables.cpp">
+      <StructMemberAlignment>Default</StructMemberAlignment>
+      <AdditionalOptions>/source-charset:utf-8 /execution-charset:utf-8</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="..\vendor\imgui\imgui_widgets.cpp">
+      <StructMemberAlignment>Default</StructMemberAlignment>
+      <AdditionalOptions>/source-charset:utf-8 /execution-charset:utf-8</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="..\vendor\imgui\backends\imgui_impl_win32.cpp">
+      <StructMemberAlignment>Default</StructMemberAlignment>
+      <AdditionalOptions>/source-charset:utf-8 /execution-charset:utf-8</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="..\vendor\imgui\backends\imgui_impl_dx11.cpp">
+      <StructMemberAlignment>Default</StructMemberAlignment>
+      <AdditionalOptions>/source-charset:utf-8 /execution-charset:utf-8</AdditionalOptions>
+    </ClCompile>
+    <ClCompile Include="ui_imgui.cpp">
+      <StructMemberAlignment>Default</StructMemberAlignment>
+      <AdditionalOptions>/source-charset:utf-8 /execution-charset:utf-8</AdditionalOptions>
+    </ClCompile>
     <ClCompile Include="window.cpp" />
     <ClCompile Include="xmlsets.cpp" />
   </ItemGroup>

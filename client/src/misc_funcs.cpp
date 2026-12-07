@@ -10,11 +10,6 @@ extern PLAYER_SPAWN_INFO SpawnInfo;
 extern int iDrunkLevel, iMoney, iLocalPlayerSkin;
 extern BYTE m_bLagCompensation;
 
-extern BOOL bTeleportMenuActive;
-extern HFONT hTeleportMenuFont;
-extern HANDLE hTeleportMenuThread;
-extern HWND hwndTeleportMenu;
-
 DWORD dwLastDisconnection = ClientTick();
 DWORD dwLastFakeKill = ClientTick();
 DWORD dwLastLag = ClientTick();
@@ -452,7 +447,7 @@ void ProcessChatOutQueue()
 
 	// En eski mesaj? g?nder; geri kalanlari sola kaydir.
 	RakNet::BitStream bsSend;
-	BYTE byteTextLen = strlen(g_chatOutQueue[0]);
+	BYTE byteTextLen = (BYTE)strlen(g_chatOutQueue[0]);
 	bsSend.Write(byteTextLen);
 	bsSend.Write(g_chatOutQueue[0], byteTextLen);
 	pRakClient->RPC(&RPC_Chat, &bsSend, HIGH_PRIORITY, RELIABLE, 0, FALSE, UNASSIGNED_NETWORK_ID, NULL);
@@ -785,17 +780,8 @@ void processBulletFlood()
 
 void showTeleportMenu()
 {
-	if(bTeleportMenuActive)
-	{
-		bTeleportMenuActive = 0;
-		SendMessage(hwndTeleportMenu, WM_DESTROY, 0, 0);
-		DestroyWindow(hwndTeleportMenu);
-		UnregisterClass("teleportMenuWndClass", GetModuleHandle(NULL));
-		hTeleportMenuFont = NULL;
-		TerminateThread(hTeleportMenuThread, 0);
-	}
-
-	hTeleportMenuThread = CreateThread(NULL, 0, TeleportMenuThread, NULL, 0, NULL);
+	// The teleport list is now an ImGui window on the render thread.
+	UiRequestTeleport();
 }
 
 void useTeleport(int iTeleportID)
