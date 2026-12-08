@@ -116,6 +116,12 @@ std::string DescribeAutomation() {
     return "operation=" + (current.empty() ? "idle" : current) + " queued=" + std::to_string(s_operations.Size()) +
         " connected=" + std::to_string(iAreWeConnected != 0) + " login=" + std::to_string(g_loginPending) + " waiting=" + waiting;
 }
+void RuntimeCancelAutomation() {
+    s_operations.Clear();
+    CancelManualAutomation();
+    s_operationActor.clear();
+    s_operationAt = 0;
+}
 bool RuntimeGateGroupCommand(const char *raw, int sender) {
     if(s_dispatchingOperation || !raw || raw[0] != '?') return false;
     const std::string command(raw), token = command.substr(0, command.find_first_of(" #"));

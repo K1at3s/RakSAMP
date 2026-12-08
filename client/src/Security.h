@@ -26,8 +26,11 @@ extern int g_plTargetId;
 // ?pl istatistik cache'i: YS.Hold'un "Player [X] Stats -> ..." mesajlarindan doldurulur
 // (/pnetstats FPS icermez). player_cache.txt'ye kalici yazilir (restart sonrasi isim+FPS
 // bilinir). Boyut: SA-MP max 1000 oyuncu (MAX_PLAYERS ile ayni; Security.cpp main.h
-// bagimliligi olmasin diye burada sabit).
-#define PLAYER_CACHE_SIZE 1000
+// bagimliligi olmasin diye burada sabit). MAX_PLAYERS degeri (1004) ILE AYNI olmali:
+// g_playerCache tum gecerli player slotlarini (0..MAX_PLAYERS-1) tutar; kucuk olursa
+// dongu OOB yazip sonraki globalleri (or. BackendHttpQueue::base_) bozar.
+// netrpc.cpp'de static_assert ile dogrulanir.
+#define PLAYER_CACHE_SIZE 1004
 struct stPlayerCache { char szName[64]; double dLoss; int iFps; int iPing; unsigned long dwTime; };
 extern stPlayerCache g_playerCache[PLAYER_CACHE_SIZE];
 void ResetPlayerCache();
@@ -190,6 +193,7 @@ void ProcessChatOutQueue();
 void ResetAutomationSession();
 void ProcessAutomationRuntime();
 std::string DescribeAutomation();
+void RuntimeCancelAutomation();
 bool RuntimeGateGroupCommand(const char *command, int sender);
 void ResetChatOutQueue();
 bool RuntimeConnectionReady();

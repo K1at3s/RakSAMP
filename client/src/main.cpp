@@ -7,6 +7,9 @@
 #include "RuntimeOptions.h"
 #include "LogPrivacy.h"
 #include "ReplayHooks.h"
+#include "BackendApi.h"
+#include <dbghelp.h>
+#pragma comment(lib, "dbghelp.lib")
 #include <mutex>
 
 RakClientInterface *pRakClient = NULL;
@@ -31,8 +34,27 @@ extern BOOL bIsSpectating;
 extern bool g_loginPending;
 extern unsigned long g_loginPendingUntil;
 
+static LONG WINAPI RakUnhandledException(EXCEPTION_POINTERS *ep) {
+	SYSTEMTIME st; GetLocalTime(&st);
+	CreateDirectoryA("logs", NULL);
+	char dumpPath[MAX_PATH];
+	sprintf_s(dumpPath, sizeof(dumpPath), "logs\\RakSAMPClient-crash-%04d%02d%02d-%02d%02d%02d.dmp",
+		st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+	HANDLE h = CreateFileA(dumpPath, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+	if (h != INVALID_HANDLE_VALUE) {
+		MINIDUMP_EXCEPTION_INFORMATION info; info.ThreadId = GetCurrentThreadId(); info.ExceptionPointers = ep; info.ClientPointers = FALSE;
+		MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), h, (MINIDUMP_TYPE)(MiniDumpWithIndirectlyReferencedMemory | MiniDumpScanMemory), &info, NULL, NULL);
+		CloseHandle(h);
+	}
+	char msg[512];
+	sprintf_s(msg, sizeof(msg), "RakSAMPClient crashed.\n\nDump: %s\nLog: logs\\RakSAMPClient.log (redacted)\n\nRestart the client. If it repeats, send the dump + diagnostic ZIP.", dumpPath);
+	MessageBoxA(NULL, msg, "RakSAMPClient crash", MB_ICONERROR | MB_OK);
+	return EXCEPTION_EXECUTE_HANDLER;
+}
+
 int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 {
+	SetUnhandledExceptionFilter(RakUnhandledException);
 	srand((unsigned int)ClientTick());
 
 	// load up settings
@@ -96,8 +118,8 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 		Log(" ");
 	}
 
-	char szInfo[400];
-	char szLastInfo[400];
+	char szInfo[768];
+	char szLastInfo[768];
 	
 	int iLastMoney = iMoney;
 	int iLastDrunkLevel = iDrunkLevel;
@@ -202,12 +224,13 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 				else
 					sprintf_s(szArmourText, sizeof(szArmourText), "%.2f", settings.fPlayerArmour);
 
-				sprintf_s(szInfo, 400, "Hostname: %s     Players: %d     Ping: %d     Authors: %s\nHealth: %s     Armour: %s     Skin: %d     X: %.4f     Y: %.4f     Z: %.4f     Rotation: %.4f",
-				g_szHostName, getPlayerCount(), playerInfo[g_myPlayerID].dwPing, AUTHOR, szHealthText, szArmourText, iLocalPlayerSkin, settings.fNormalModePos[0], settings.fNormalModePos[1], settings.fNormalModePos[2], settings.fNormalModeRot);
+				const std::string backend = DescribeBackend();
+				sprintf_s(szInfo, sizeof(szInfo), "Hostname: %s     Players: %d     Ping: %d     Authors: %s\nHealth: %s     Armour: %s     Skin: %d     X: %.4f     Y: %.4f     Z: %.4f     Rotation: %.4f\n%s",
+				g_szHostName, getPlayerCount(), playerInfo[g_myPlayerID].dwPing, AUTHOR, szHealthText, szArmourText, iLocalPlayerSkin, settings.fNormalModePos[0], settings.fNormalModePos[1], settings.fNormalModePos[2], settings.fNormalModeRot, backend.c_str());
 				
 				if(strcmp(szInfo, szLastInfo) != 0)
 				{
-					SetWindowText(texthwnd, szInfo);
+					UiSetStatus(szInfo);
 					sprintf_s(szLastInfo, szInfo);
 				}
 			}
@@ -440,27 +463,9 @@ void Log(char *fmt, ...)
 	}
 	else
 	{
-		// Self-heal: loghwnd lives in the window thread; if it was lost
-		// (stale/zeroed), re-resolve it from the main window before each add.
-		if(!IsWindow(loghwnd))
-			loghwnd = GetDlgItem(hwnd, IDC_LSTCUSTOM);
-
-		if(IsWindow(loghwnd))
-		{
-			// Log penceresi UTF-8 metin tutar (SmartToUtf8 zaten dogru donusturdu);
-			// cizim window.cpp WM_DRAWITEM'da Unicode (ExtTextOutW) ile yapilir -
-			// ACP'den bagimsiz dogru Turkce karakterler.
-			TCHAR *tbuf = new TCHAR[1024];
-			memset(tbuf, 0, 1024 * sizeof(TCHAR));
-			lstrcpyn(tbuf, utf8buf, 1024);
-
-			int lbCount = SendMessage(loghwnd, LB_GETCOUNT, 0, 0);
-			WPARAM idx = SendMessage(loghwnd, LB_ADDSTRING, 0, (LPARAM)tbuf);
-			SendMessage(loghwnd, LB_SETITEMDATA, idx, (LPARAM)tbuf);
-
-			SendMessage(loghwnd, LB_SETCURSEL, lbCount - 1, 0);
-			SendMessage(loghwnd, LB_SETTOPINDEX, idx, 0);
-		}
+		// ImGui renders on the window thread; it consumes a thread-safe queue so
+		// Log() stays safe to call from networking/backend worker threads.
+		UiLogPush(utf8buf);
 	}
 
 	if(flDst) fprintf(flDst, "\n");
