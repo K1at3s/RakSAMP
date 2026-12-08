@@ -9,6 +9,7 @@
 #include <windows.h>
 #include <d3d11.h>
 #include <dwmapi.h>
+#include <shellapi.h>
 #include <stdio.h>
 #include <ctype.h>
 #include <mutex>
@@ -55,6 +56,30 @@ void UiSetStatus(const char *utf8Text) {
 
 static std::atomic<bool> g_teleportToggle(false);
 void UiRequestTeleport() { g_teleportToggle.store(true); }
+
+#define WM_APP_TRAY (WM_APP + 1)
+static NOTIFYICONDATAA g_nid = {};
+static bool g_tray = false;
+static void TrayAdd(HWND hWnd) {
+	if(g_tray) return;
+	ZeroMemory(&g_nid, sizeof(g_nid));
+	g_nid.cbSize = sizeof(g_nid);
+	g_nid.hWnd = hWnd;
+	g_nid.uID = 1;
+	g_nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+	g_nid.uCallbackMessage = WM_APP_TRAY;
+	g_nid.hIcon = LoadIcon(g_hInst, MAKEINTRESOURCE(IDI_MAIN));
+	if(!g_nid.hIcon) g_nid.hIcon = LoadIcon(NULL, IDI_APPLICATION);
+	strncpy_s(g_nid.szTip, UiWindowTitle(), _TRUNCATE);
+	Shell_NotifyIconA(NIM_ADD, &g_nid);
+	g_tray = true;
+}
+static void TrayRemove(HWND hWnd) {
+	if(!g_tray) return;
+	Shell_NotifyIconA(NIM_DELETE, &g_nid);
+	g_tray = false;
+	(void)hWnd;
+}
 
 // ---------------------------------------------------------------------------
 // Palette
@@ -221,7 +246,19 @@ static LRESULT CALLBACK UiWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lPa
 	case WM_EXITSIZEMOVE:
 		SaveUiGeometry(hWnd);
 		return 0;
+	case WM_SIZE:
+		if(wParam == SIZE_MINIMIZED) { TrayAdd(hWnd); ShowWindow(hWnd, SW_HIDE); return 0; }
+		return 0;
+	case WM_APP_TRAY:
+		if(lParam == WM_LBUTTONDBLCLK || lParam == WM_LBUTTONUP) {
+			ShowWindow(hWnd, SW_SHOW);
+			ShowWindow(hWnd, g_maxed ? SW_MAXIMIZE : SW_RESTORE);
+			SetForegroundWindow(hWnd);
+			TrayRemove(hWnd);
+		}
+		return 0;
 	case WM_DESTROY:
+		TrayRemove(hWnd);
 		SaveUiGeometry(hWnd);
 		sampDisconnect(0);
 		g_running = false;
@@ -330,9 +367,11 @@ static void DrawStatusCard(ImDrawList *dl, float W, const std::string &status) {
 
 static bool g_showRollback = false;
 static bool g_teleportOpen = false;
+static bool g_showSettings = false;
 static int  g_teleportSel = -1;
 
 static void DrawTeleportWindow();
+static void DrawSettingsWindow();
 static void DrawRollbackModal();
 
 static void DrawMenuRow(ImDrawList *dl, float W) {
@@ -352,11 +391,15 @@ static void DrawMenuRow(ImDrawList *dl, float W) {
 	ImGui::PopStyleColor(3);
 
 	if(ImGui::BeginPopup("tools_menu")) {
-		if(ImGui::MenuItem("Teleports...")) g_teleportOpen = true;
-		ImGui::Separator();
 		if(ImGui::MenuItem("Diagnostic ZIP")) UiToolDiagnosticZip();
 		if(ImGui::MenuItem("Open logs folder")) UiToolOpenLogs();
+		ImGui::Separator();
+		if(ImGui::MenuItem("Reconnect")) UiToolReconnect();
+		if(ImGui::MenuItem("Disconnect")) UiToolDisconnect();
+		ImGui::Separator();
 		if(ImGui::MenuItem("Save settings")) UiToolSaveSettings();
+		if(ImGui::MenuItem("Reload settings")) UiToolReloadSettings();
+		if(ImGui::MenuItem("Settings...")) g_showSettings = true;
 		ImGui::Separator();
 		if(ImGui::MenuItem("Rollback update (UIF, latest backup)")) g_showRollback = true;
 		ImGui::EndPopup();
@@ -372,14 +415,19 @@ static void DrawAutomationStrip(ImDrawList *dl, float W) {
 	if(st == 3) dot = IM_COL32(255, 120, 120, 255);
 	const float y = 146.0f;
 	dl->AddCircleFilled(ImVec2(22, y + 6), 4.0f, dot);
-	dl->PushClipRect(ImVec2(32, y - 2), ImVec2(W - 108, y + 18), true);
+	dl->PushClipRect(ImVec2(32, y - 2), ImVec2(W - 190, y + 18), true);
 	TextAt(dl, 32, y, C_MUTED, buf[0] ? buf : "operation=idle");
 	dl->PopClipRect();
-	ImGui::SetCursorPos(ImVec2(W - 96, y - 4));
+	ImGui::SetCursorPos(ImVec2(W - 178, y - 4));
+	if(ImGui::SmallButton("Kopyala##st")) ImGui::SetClipboardText(buf);
+	ImGui::SameLine();
+	bool canCancel = (st != 0);
 	ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(45, 34, 34, 255));
 	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(70, 40, 40, 255));
 	ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(90, 45, 45, 255));
+	if(!canCancel) ImGui::BeginDisabled();
 	if(ImGui::SmallButton("Iptal##auto")) UiCancelAutomation();
+	if(!canCancel) ImGui::EndDisabled();
 	ImGui::PopStyleColor(3);
 }
 
@@ -393,23 +441,37 @@ static bool ContainsI(const std::string &hay, const char *needle) {
 	}
 	return false;
 }
+static bool MatchQuick(const std::string &l, bool e, bool w, bool b) {
+	if(!e && !w && !b) return true;
+	bool isE = l.find("[BACKEND]") != std::string::npos || l.find("backend HTTP error") != std::string::npos || l.find("backend unavailable") != std::string::npos || l.find("HATA") != std::string::npos || l.find("Error") != std::string::npos;
+	bool isW = l.find("flood") != std::string::npos || l.find("Flood") != std::string::npos || l.find("rate") != std::string::npos || l.find("Rate limit") != std::string::npos || l.find("RATE_LIMIT") != std::string::npos;
+	bool isB = l.find("[BACKEND]") != std::string::npos || l.find("backend") != std::string::npos;
+	return (e && isE) || (w && isW) || (b && isB);
+}
 
 static void DrawLogPanel(float W, float top, float height) {
 	static char filter[128] = {};
 	static bool follow = true;
 	static bool wantBottom = false;
+	static bool fErr = false, fWarn = false, fBack = false;
 
 	ImGui::SetCursorPos(ImVec2(14, top));
-	ImGui::SetNextItemWidth(240);
+	ImGui::SetNextItemWidth(200);
 	ImGui::InputTextWithHint("##logfilter", "Log filtre...", filter, sizeof(filter));
 	ImGui::SameLine();
-	if(ImGui::SmallButton("En alta")) { follow = true; wantBottom = true; }
-	ImGui::SameLine();
+	ImGui::Checkbox("Hata##f", &fErr); ImGui::SameLine();
+	ImGui::Checkbox("Uyari##f", &fWarn); ImGui::SameLine();
+	ImGui::Checkbox("Backend##f", &fBack); ImGui::SameLine();
 	if(ImGui::SmallButton("Temizle")) { std::lock_guard<std::mutex> lock(g_mu); g_lines.clear(); g_pending.clear(); g_linesDirty = true; }
 	ImGui::SameLine();
 	bool ts = UiGetTimestamps();
-	if(ImGui::SmallButton(ts ? "TS: acik" : "TS: kapali")) UiToggleTimestamps();
-	if(filter[0]) { ImGui::SameLine(); ImGui::TextDisabled("(%s)", filter); }
+	if(ImGui::SmallButton(ts ? "TS:acik" : "TS:kapali")) UiToggleTimestamps();
+	ImGui::SameLine();
+	if(ImGui::SmallButton("Kopyala##all")) {
+		std::string all; all.reserve(g_lines.size() * 64);
+		for(size_t i = 0; i < g_lines.size(); i++) { all += g_lines[i]; all += "\n"; }
+		ImGui::SetClipboardText(all.c_str());
+	}
 
 	const float toolH = ImGui::GetFrameHeight() + 6.0f;
 	const float logY = top + toolH;
@@ -432,14 +494,25 @@ static void DrawLogPanel(float W, float top, float height) {
 			float avail = ImGui::GetContentRegionAvail().x;
 			ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(p.x, p.y), ImVec2(p.x + avail, p.y + rowH), ToImU32(bg), 3.0f);
 		}
+		ImGui::PushID(i);
+		ImGui::PushStyleColor(ImGuiCol_HeaderHovered, IM_COL32(45, 55, 70, 90));
+		ImGui::PushStyleColor(ImGuiCol_HeaderActive, IM_COL32(55, 70, 90, 120));
+		ImGui::Selectable("##row", false, ImGuiSelectableFlags_AllowOverlap);
+		if(ImGui::IsItemClicked(ImGuiMouseButton_Right)) ImGui::SetClipboardText(g_lines[i].c_str());
+		ImGui::SameLine();
 		ImGui::PushStyleColor(ImGuiCol_Text, ToImU32(fg));
 		ImGui::TextUnformatted(g_lines[i].c_str());
-		ImGui::PopStyleColor();
+		ImGui::PopStyleColor(3);
+		ImGui::PopID();
 	};
 
-	if(filter[0]) {
-		for(int i = 0; i < (int)g_lines.size(); i++)
-			if(ContainsI(g_lines[i], filter)) drawLine(i);
+	const bool filtering = filter[0] || fErr || fWarn || fBack;
+	if(filtering) {
+		for(int i = 0; i < (int)g_lines.size(); i++) {
+			if(filter[0] && !ContainsI(g_lines[i], filter)) continue;
+			if(!MatchQuick(g_lines[i], fErr, fWarn, fBack)) continue;
+			drawLine(i);
+		}
 	} else {
 		ImGuiListClipper clipper;
 		clipper.Begin((int)g_lines.size());
@@ -453,6 +526,12 @@ static void DrawLogPanel(float W, float top, float height) {
 		follow = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
 	if((g_linesDirty || wantBottom) && follow) ImGui::SetScrollY(ImGui::GetScrollMaxY());
 	wantBottom = false;
+
+	if(!follow) {
+		ImVec2 wp = ImGui::GetWindowPos(); ImVec2 ws = ImGui::GetWindowSize();
+		ImGui::SetCursorScreenPos(ImVec2(wp.x + ws.x - 110, wp.y + ws.y - 34));
+		if(ImGui::SmallButton("Yeni log v")) { follow = true; wantBottom = true; }
+	}
 
 	ImGui::EndChild();
 	ImGui::PopStyleColor(2);
@@ -577,6 +656,7 @@ static void DrawRoot() {
 	DrawInputRow(W, H);
 
 	DrawTeleportWindow();
+	DrawSettingsWindow();
 	DrawRollbackModal();
 
 	ImGui::End();
@@ -585,19 +665,50 @@ static void DrawRoot() {
 	g_linesDirty = false;
 }
 
+static void DrawSettingsWindow() {
+	static char nick[64] = {}, host[64] = {}, backend[256] = {};
+	static int port = 7777;
+	static bool loaded = false;
+	if(g_showSettings && !loaded) { UiGetSettings(nick, sizeof(nick), host, sizeof(host), &port, backend, sizeof(backend)); loaded = true; }
+	if(!g_showSettings) { loaded = false; return; }
+	ImGui::SetNextWindowSize(ImVec2(480, 230), ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
+	if(ImGui::Begin("Settings", &g_showSettings, ImGuiWindowFlags_NoCollapse)) {
+		ImGui::InputText("Nick", nick, sizeof(nick));
+		ImGui::InputText("Server", host, sizeof(host));
+		ImGui::InputInt("Port", &port);
+		ImGui::InputText("Backend URL", backend, sizeof(backend));
+		if(ImGui::Button("Yenile")) UiGetSettings(nick, sizeof(nick), host, sizeof(host), &port, backend, sizeof(backend));
+		ImGui::SameLine();
+		if(ImGui::Button("Uygula")) UiApplySettings(nick, host, port, backend);
+		ImGui::SameLine();
+		if(ImGui::Button("Kaydet")) { UiApplySettings(nick, host, port, backend); UiToolSaveSettings(); }
+		ImGui::SameLine();
+		if(ImGui::Button("Kapat")) g_showSettings = false;
+	}
+	ImGui::End();
+}
+
 static void DrawTeleportWindow() {
 	if(g_teleportOpen) {
-		ImGui::SetNextWindowSize(ImVec2(420, 360), ImGuiCond_FirstUseEver);
+		ImGui::SetNextWindowSize(ImVec2(420, 380), ImGuiCond_FirstUseEver);
 		ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x * 0.5f, ImGui::GetIO().DisplaySize.y * 0.5f),
 			ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
 		if(ImGui::Begin("Teleports", &g_teleportOpen, ImGuiWindowFlags_NoCollapse)) {
+			static char tpFilter[64] = {};
+			ImGui::SetNextItemWidth(-1);
+			ImGui::InputTextWithHint("##tpfilter", "Filtre...", tpFilter, sizeof(tpFilter));
+
 			const int n = UiTeleportCount();
 			ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 6.0f);
 			ImGui::BeginChild("##tp", ImVec2(0, -38), true);
 			for(int i = 0; i < n; i++) {
 				char name[64] = {}; int id = -1;
-				if(UiTeleportName(i, name, sizeof(name), &id)) {
-					if(ImGui::Selectable(name, g_teleportSel == i)) g_teleportSel = i;
+				if(!UiTeleportName(i, name, sizeof(name), &id)) continue;
+				if(tpFilter[0] && !ContainsI(std::string(name), tpFilter)) continue;
+				if(ImGui::Selectable(name, g_teleportSel == i)) {
+					g_teleportSel = i;
+					if(ImGui::IsMouseDoubleClicked(0)) { useTeleport(id); g_teleportOpen = false; }
 				}
 			}
 			ImGui::EndChild();
@@ -634,6 +745,17 @@ static void DrawRollbackModal() {
 	}
 }
 
+static void UpdateWindowTitle() {
+	static DWORD last = 0; DWORD now = GetTickCount();
+	if(now - last < 1000) return; last = now;
+	char info[320] = {}; UiAutomationInfo(info, sizeof(info));
+	const char *op = strstr(info, "operation=");
+	char opv[64] = "idle"; if(op) { op += 10; size_t i = 0; while(op[i] && op[i] != ' ' && i + 1 < sizeof(opv)) { opv[i] = op[i]; i++; } opv[i] = 0; }
+	const char *conn = strstr(info, "connected=1") ? "online" : "offline";
+	char t[256]; snprintf(t, sizeof(t), "%s  |  %s  |  %s", UiWindowTitle(), conn, opv);
+	SetWindowTextA(hwnd, t);
+}
+
 static void RenderFrame() {
 	ImGui_ImplDX11_NewFrame();
 	ImGui_ImplWin32_NewFrame();
@@ -652,6 +774,7 @@ static void RenderFrame() {
 	ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 
 	g_pSwapChain->Present(1, 0);
+	UpdateWindowTitle();
 }
 
 // ---------------------------------------------------------------------------

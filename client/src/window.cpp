@@ -147,6 +147,28 @@ void UiToolSaveSettings() {
 	Log(SaveSettings() ? "[UI] Ayarlar kaydedildi." : "[UI] Ayarlar kaydedilemedi.");
 }
 
+void UiToolReloadSettings() { ReloadSettings(); Log("[UI] Ayarlar yeniden yuklendi."); }
+void UiToolReconnect() { sampDisconnect(0); resetPools(1, 2000); Log("[UI] Reconnect istendi."); }
+void UiToolDisconnect() { sampDisconnect(0); Log("[UI] Disconnect istendi."); }
+
+void UiGetSettings(char *nick, int nickCap, char *host, int hostCap, int *port, char *backend, int backendCap) {
+	if(nick && nickCap > 0) strncpy_s(nick, nickCap, settings.server.szNickname, _TRUNCATE);
+	if(host && hostCap > 0) strncpy_s(host, hostCap, settings.server.szAddr, _TRUNCATE);
+	if(port) *port = settings.server.iPort;
+	if(backend && backendCap > 0) strncpy_s(backend, backendCap, ClientOptions().backendUrl.c_str(), _TRUNCATE);
+}
+void UiApplySettings(const char *nick, const char *host, int port, const char *backend) {
+	if(nick) strncpy_s(settings.server.szNickname, sizeof(settings.server.szNickname), nick, _TRUNCATE);
+	if(host) strncpy_s(settings.server.szAddr, sizeof(settings.server.szAddr), host, _TRUNCATE);
+	if(port > 0) settings.server.iPort = port;
+	if(backend && backend[0]) {
+		std::string b = backend;
+		while(b.size() > 8 && b.back() == '/') b.pop_back();
+		ClientOptions().backendUrl = b;
+	}
+	Log("[UI] Ayarlar guncellendi (kaydetmek icin Save settings).");
+}
+
 void UiToolRollbackNow() {
 	RunToolScript("Update-RakSAMPClient.ps1", "-Project UIF -InstallRoot .. -RollbackLatest");
 }
