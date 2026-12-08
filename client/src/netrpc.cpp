@@ -2695,10 +2695,12 @@ static void SyncZscanFromDb()
 						else
 							Log("[GSTATS] DB yukleme: groupName bos (cevap: %.120s)", res->body.c_str());
 					}
-					else
+					else {
 						Log("[GSTATS] DB yukleme: HTTP %d", res ? res->status : -1);
+						g_waitingForGroupName = true; g_groupNameReqTime = ClientTick(); // backoff: do not spam every tick
+					}
 				}
-				catch(...) { Log("[GSTATS] DB yukleme: baglanti hatasi."); }
+				catch(...) { Log("[GSTATS] DB yukleme: baglanti hatasi."); g_waitingForGroupName = true; g_groupNameReqTime = ClientTick(); }
 			}
 			else
 				Log("[GSTATS] DB yukleme atlandi: g_szNickName bos.");
@@ -2901,6 +2903,9 @@ static void BindZoneGroup(int iZone, const char *szName)
 // Isimler de buraya yazilir: grup basligindan ogrenilen ad, ?pl cevabinda "hakixld"
 // yerine gercek kullanici adinin gorunmesini saglar.
 // -------------------------------------------------------------
+// g_playerCache donguleri MAX_PLAYERS'a kadar indeksler; dizi kucuk olursa OOB yazar
+// (bkz. Security.h). Derleme zamani kilit.
+static_assert(PLAYER_CACHE_SIZE >= MAX_PLAYERS, "PLAYER_CACHE_SIZE must cover every MAX_PLAYERS slot");
 void ResetPlayerCache()
 {
 	memset(g_playerCache, 0, sizeof(g_playerCache));

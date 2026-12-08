@@ -257,6 +257,102 @@ int LoadSettings()
 	return 1;
 }
 
+static void SetIntAttr(TiXmlElement *e, const char *name, int value) { if(e) e->SetAttribute(name, value); }
+static void SetFloatAttr(TiXmlElement *e, const char *name, float value) { if(e) e->SetDoubleAttribute(name, value); }
+
+int SaveSettings()
+{
+	TiXmlDocument doc;
+	if(!doc.LoadFile("RakSAMPClient.xml")) return 0;
+	TiXmlElement* root = doc.FirstChildElement("RakSAMPClient");
+	if(!root) return 0;
+
+	root->SetAttribute("console", settings.iConsole);
+	root->SetAttribute("runmode", (int)settings.runMode);
+	root->SetAttribute("autorun", settings.iAutorun);
+	root->SetAttribute("find", settings.iFind);
+	root->SetAttribute("select_classid", settings.iClassID);
+	root->SetAttribute("manual_spawn", settings.iManualSpawn);
+	root->SetAttribute("print_timestamps", settings.iPrintTimestamps);
+	char color[64];
+	sprintf(color, "%u %u %u", settings.bChatColorRed, settings.bChatColorGreen, settings.bChatColorBlue);
+	root->SetAttribute("chatcolor_rgb", color);
+	sprintf(color, "%u %u %u", settings.bCMsgRed, settings.bCMsgGreen, settings.bCMsgBlue);
+	root->SetAttribute("clientmsg_rgb", color);
+	sprintf(color, "%u %u %u", settings.bCPAlertRed, settings.bCPAlertGreen, settings.bCPAlertBlue);
+	root->SetAttribute("cpalert_rgb", color);
+	root->SetAttribute("followplayer", settings.szFollowingPlayerName);
+	root->SetAttribute("followplayerwithvehicleid", settings.iFollowingWithVehicleID);
+	SetFloatAttr(root, "followXOffset", settings.fFollowXOffset);
+	SetFloatAttr(root, "followYOffset", settings.fFollowYOffset);
+	SetFloatAttr(root, "followZOffset", settings.fFollowZOffset);
+	root->SetAttribute("updatestats", settings.iUpdateStats);
+	root->SetAttribute("minfps", settings.iMinFPS);
+	root->SetAttribute("maxfps", settings.iMaxFPS);
+	root->SetAttribute("clientversion", settings.szClientVersion);
+
+	TiXmlElement* server = root->FirstChildElement("server");
+	if(server) {
+		server->SetAttribute("nickname", settings.server.szNickname);
+		server->SetAttribute("password", settings.server.szPassword);
+		char addr[300];
+		sprintf(addr, "%s:%d", settings.server.szAddr, settings.server.iPort);
+		TiXmlNode* text = server->FirstChild();
+		if(text && text->ToText()) text->SetValue(addr);
+		else server->LinkEndChild(new TiXmlText(addr));
+	}
+
+	TiXmlElement* automation = root->FirstChildElement("automation");
+	if(automation) {
+		const RuntimeOptions &o = ClientOptions();
+		automation->SetAttribute("backend_url", o.backendUrl.c_str());
+		SetIntAttr(automation, "connect_timeout_ms", o.connectTimeoutMs);
+		SetIntAttr(automation, "read_timeout_ms", o.readTimeoutMs);
+		SetIntAttr(automation, "write_timeout_ms", o.writeTimeoutMs);
+		SetIntAttr(automation, "total_timeout_ms", o.totalTimeoutMs);
+		SetIntAttr(automation, "poll_interval_ms", o.pollIntervalMs);
+		SetIntAttr(automation, "db_sync_interval_ms", o.dbSyncIntervalMs);
+		SetIntAttr(automation, "scan_period_ms", o.scanPeriodMs);
+		SetIntAttr(automation, "scan_sample_ms", o.scanSampleMs);
+		SetIntAttr(automation, "scan_teleport_ms", o.scanTeleportMs);
+		SetIntAttr(automation, "scan_gap_ms", o.scanGapMs);
+		SetIntAttr(automation, "reconnect_ms", o.reconnectMs);
+		SetIntAttr(automation, "operation_timeout_ms", o.operationTimeoutMs);
+		SetIntAttr(automation, "queue_timeout_ms", o.queueTimeoutMs);
+		SetIntAttr(automation, "result_retry_ms", o.resultRetryMs);
+		SetIntAttr(automation, "war_notice_1", o.warNotice1);
+		SetIntAttr(automation, "war_notice_2", o.warNotice2);
+		SetIntAttr(automation, "war_notice_3", o.warNotice3);
+	}
+
+	TiXmlElement* intervals = root->FirstChildElement("intervals");
+	if(intervals) {
+		SetIntAttr(intervals, "spam", settings.uiSpamInterval);
+		SetIntAttr(intervals, "fakekill", settings.uiFakeKillInterval);
+		SetIntAttr(intervals, "lag", settings.uiLagInterval);
+		SetIntAttr(intervals, "joinflood", settings.uiJoinFloodInterval);
+		SetIntAttr(intervals, "chatflood", settings.uiChatFloodInterval);
+		SetIntAttr(intervals, "classflood", settings.uiClassFloodInterval);
+		SetIntAttr(intervals, "bulletflood", settings.uiBulletFloodInterval);
+	}
+	TiXmlElement* log = root->FirstChildElement("log");
+	if(log) {
+		SetIntAttr(log, "objects", settings.uiObjectsLogging);
+		SetIntAttr(log, "pickups", settings.uiPickupsLogging);
+		SetIntAttr(log, "textlabels", settings.uiTextLabelsLogging);
+		SetIntAttr(log, "textdraws", settings.uiTextDrawsLogging);
+	}
+	TiXmlElement* normal = root->FirstChildElement("normal_pos");
+	if(normal) {
+		sprintf(color, "%.4f %.4f %.4f", settings.fNormalModePos[0], settings.fNormalModePos[1], settings.fNormalModePos[2]);
+		normal->SetAttribute("position", color);
+		SetFloatAttr(normal, "rotation", settings.fNormalModeRot);
+		SetIntAttr(normal, "force", settings.iNormalModePosForce);
+	}
+
+	return doc.SaveFile("RakSAMPClient.xml") ? 1 : 0;
+}
+
 int UnLoadSettings()
 {
 	memset(&settings, 0, sizeof(settings));

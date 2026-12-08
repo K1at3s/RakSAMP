@@ -79,12 +79,20 @@ private:
                     client.Post(job.path.c_str(), job.body, "application/json");
                 if(result) response = std::make_shared<httplib::Response>(*result);
             } catch(...) {}
+            unsigned int failures = 0;
+            bool online = false;
             { std::lock_guard<std::mutex> lock(mutex_);
               status_.lastHttp = response ? response->status : 0;
               status_.online = response && response->status < 500;
               if(status_.online) { status_.failures = 0; status_.error.clear(); }
               else { ++status_.failures; status_.error = response ? "backend HTTP error" : "backend unavailable or timed out"; status_.lastError = status_.error; }
+              failures = status_.failures; online = status_.online;
               completed_.push_back(Completion{job.key, std::move(job.callback), std::move(response)});
+            }
+            // ponytail: linear backoff capped at 5s; no jitter, no queue reordering.
+            if(!online && failures > 0) {
+                const unsigned int ms = failures < 10 ? failures * 500u : 5000u;
+                std::this_thread::sleep_for(std::chrono::milliseconds(ms));
             }
         }
     }

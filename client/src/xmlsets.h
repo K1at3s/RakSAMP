@@ -141,5 +141,6 @@ struct stSettings
 extern struct stSettings settings;
 
 int LoadSettings();
+int SaveSettings();
 int UnLoadSettings();
 int ReloadSettings();

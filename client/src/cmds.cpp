@@ -1,4 +1,4 @@
-ï»¿/*
+/*
 	Updated to 0.3.7 by P3ti
 */
 
@@ -46,8 +46,8 @@ int RunCommand(char *szCMD, int iFromAutorun)
 		return 1;
 	}
 
-	// /gstats, /stats ve /astats komutlarý: sonucu Discord'a iletmek icin bekleme flag'ini set et
-	// (sunucu once ID giriþ dialogu (INPUT) gönderir, sonra sonuc dialogunu; ikisini de
+	// /gstats, /stats ve /astats komutlar?: sonucu Discord'a iletmek icin bekleme flag'ini set et
+	// (sunucu once ID giri? dialogu (INPUT) g?nderir, sonra sonuc dialogunu; ikisini de
 	// HandleCapturedDialog isler). Parametre varsa (/gstats 5, /stats 5, /astats 5) o deger
 	// ID dialoguna yazilip submit edilir.
 	if((!strncmp(szCMD, "/gstats", 7) && (szCMD[7] == '\0' || szCMD[7] == ' ')) ||
@@ -80,19 +80,26 @@ int RunCommand(char *szCMD, int iFromAutorun)
 		return 0;
 	}
 
-	// ! ile baþlayan mesajlar: gruba normal chat olarak gönder.
+	// Console/UI: ? komutlari sadece oyun icinden kullanilabilir.
+	if(!iFromAutorun)
+	{
+		const char *p = (szCMD[0] == '!') ? (szCMD + 1) : szCMD;
+		if(p[0] == '?') { Log("[CMD] ? komutlari sadece oyun icinden kullanilabilir."); return 1; }
+	}
+
+	// ! ile ba?layan mesajlar: gruba normal chat olarak g?nder.
 	// Boylece oyunda ! ile gruba mesaj atilabilir (Discord koprusune de duser).
 	if(szCMD[0] == '!')
 	{
-		Log("[GROUPCHAT] ! mesaj gruba gönderiliyor: %s", szCMD);
+		Log("[GROUPCHAT] ! mesaj gruba g?nderiliyor: %s", szCMD);
 		sendChat(szCMD);
 		return 0;
 	}
 
 	if(szCMD[0] != '!')
 	{
-		// ? ile baþlayan grup komutlarý (?zf, ?zgo, ?gzt, ?zgrp...) lokal islenir;
-		// chat'e gönderilmez (mute riski + cift iþlem). HandleGroupCommand'e ver.
+		// ? ile ba?layan grup komutlar? (?zf, ?zgo, ?gzt, ?zgrp...) lokal islenir;
+		// chat'e g?nderilmez (mute riski + cift i?lem). HandleGroupCommand'e ver.
 		if(szCMD[0] == '?')
 		{
 			HandleGroupCommand(szCMD, -1);
