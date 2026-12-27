@@ -1,5 +1,11 @@
 # RakSAMP — UIF Grup Botu
 
+<p align="center">
+  <a href="https://buymeacoffee.com/haki27">
+    <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="50">
+  </a>
+</p>
+
 [**English**](README_EN.md) | **Türkçe**
 
 RakSAMP, **UIF (United Islands Freeroam)** sunucusu için geliştirilmiş otomatik grup botudur. SA-MP fake client altyapısı üzerine kurulu, Node.js/Discord backend ile entegre çalışır.
@@ -200,9 +206,3 @@ raknet/           RakNet + SA-MP RPC katmanı (SAMPRPC.cpp)
 Discord/          Node.js backend (server.js, db.js, commands/, models/)
 CHANGELOG.md      Sürüm geçmişi (Türkçe + English)
 ```
-
-<p align="center">
-  <a href="https://buymeacoffee.com/haki27">
-    <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="50">
-  </a>
-</p>
