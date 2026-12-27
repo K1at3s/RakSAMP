@@ -200,3 +200,9 @@ raknet/           RakNet + SA-MP RPC katmanı (SAMPRPC.cpp)
 Discord/          Node.js backend (server.js, db.js, commands/, models/)
 CHANGELOG.md      Sürüm geçmişi (Türkçe + English)
 ```
+
+<p align="center">
+  <a href="https://buymeacoffee.com/haki27">
+    <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="50">
+  </a>
+</p>
