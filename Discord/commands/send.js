@@ -3,6 +3,7 @@ const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const Guild = require('../models').Guild;
 const { queueCommand } = require('../utils/commandOutbox');
 const { isOnline, replyOffline } = require('../utils/clientPresence');
+const { maskHwid } = require('../utils/clientAuth');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -30,6 +31,9 @@ module.exports = {
         if (!isOnline(hwid)) return replyOffline(interaction, guild);
         queueCommand(hwid, { type: 'command', cmd, author: interaction.user.username });
 
-        await interaction.reply(T(`✅ Komut kuyruğa alındı. **\`${hwid}\`** istemcisine iletiliyor: \`${cmd.slice(0, 150)}\``, `✅ Command queued for client **\`${hwid}\`**: \`${cmd.slice(0, 150)}\``));
+        await interaction.reply({
+            content: T(`✅ Komut kuyruğa alındı. \`${maskHwid(hwid)}\` istemcisine iletiliyor: \`${cmd.slice(0, 150)}\``, `✅ Command queued for client \`${maskHwid(hwid)}\`: \`${cmd.slice(0, 150)}\``),
+            ephemeral: true
+        });
     }
 };

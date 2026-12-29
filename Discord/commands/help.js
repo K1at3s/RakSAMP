@@ -40,9 +40,10 @@ function buildEmbed(isTr) {
                 '`/zscan [on|off|sn]` — ' + (isTr ? 'otomatik zone tarama (sn = tek seferlik tam dogrulama)' : 'automatic zone scan (sn = one-shot full verify)'),
                 '`/gzt [on|off|time]` — ' + (isTr ? 'savas geri sayim duyurulari' : 'war countdown announcements'),
                 '`/gname` — ' + (isTr ? 'grup adini yeniden ogren' : 're-learn the group name'),
-                '`/setallowedrole [rol]` — ' + (isTr ? 'grup komutlari icin izinli rol (bos = herkes)' : 'allowed role for group commands (blank = everyone)'),
+                '`/setallowedrole [rol]` — ' + (isTr ? 'grup komutlari icin izinli rol (bos = yalniz yoneticiler, @everyone = herkes)' : 'allowed role for group commands (blank = managers only, @everyone = all)'),
                 '`/setchannel <tur> <kanal>` — ' + (isTr ? 'kanal atamasi' : 'channel assignment'),
                 '`/setup [kapat]` — ' + (isTr ? 'kanallari olustur / sil' : 'create / delete channels'),
+                (isTr ? '`/uzaktan durum|kayit|ayar` — ' : '`/remote status|logs|settings` — ') + (isTr ? 'istemcinin durumu, son loglari, nick/sunucu ayari' : 'client status, recent logs, nick/server settings'),
                 '`/link <hwid>` — ' + (isTr ? 'HWID bagla' : 'link a HWID') + ' | `/unlink <hwid>` — ' + (isTr ? 'kaldir' : 'unlink')
             ]),
             field(isTr ? '🎮 Oyun Ici (grup chat)' : '\uD83C\uDFAE In-Game (group chat)', [

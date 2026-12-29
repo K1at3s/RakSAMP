@@ -9,6 +9,8 @@
 #include "../src/json.hpp"
 #include <fstream>
 #include <iostream>
+#include <atomic>
+#include <thread>
 #undef NDEBUG
 #include <cassert>
 extern bool g_loginPending;
@@ -74,7 +76,7 @@ static int BackendApiCheck() {
     assert(!UpdateSettingsFromJson("{\"backendUrl\":\"http://192.0.2.1:3001\"}")); // only editable on the client's own machine
     assert(nlohmann::json::parse(GetSettingsJson()).at("port") == 7777);
 
-    ClientReplay().responses["POST /api/command/status"] = {200, "{\"success\":true}"};
+    ClientReplay().responses["POST /api/bot/report"] = {200, "{\"success\":true}"};
     ClientReplay().responses["GET /api/command/poll?hwid=replay-hwid"] = {200,
         "{\"commands\":[{\"type\":\"get_status\",\"requesterId\":\"r-status\",\"expiresAt\":0},"
         "{\"type\":\"set_settings\",\"requesterId\":\"r-set\",\"json\":\"{\\\"port\\\":7778}\",\"expiresAt\":0}]}"};
@@ -84,9 +86,9 @@ static int BackendApiCheck() {
 
     bool sawStatus = false, sawSet = false;
     for(const std::string &request : ClientReplay().http) {
-        if(request.compare(0, 24, "POST /api/command/status") != 0) continue;
+        if(request.compare(0, 20, "POST /api/bot/report") != 0) continue;
         const nlohmann::json body = nlohmann::json::parse(request.substr(request.find('\n') + 1));
-        if(body.value("status", "") != "ok") continue;
+        if(!body.value("ok", false) || !nlohmann::json::parse(body.at("data").get<std::string>()).is_object()) continue;
         if(body.value("requesterId", "") == "r-status") sawStatus = true;
         if(body.value("requesterId", "") == "r-set") sawSet = true;
     }
@@ -142,7 +144,45 @@ static int SettingsCheck() {
     std::cout << "Settings check: OK\n";
     return 0;
 }
+// Handshake, bearer token and renewal against a real loopback HTTP server.
+static int SessionCheck() {
+    ClientReplay() = ReplayState();
+    const std::string profile = "client/tests/obj/session-" + std::to_string(GetCurrentProcessId());
+    CreateDirectoryA(profile.c_str(), NULL); SetEnvironmentVariableA("LOCALAPPDATA", profile.c_str());
+    httplib::Server server;
+    std::atomic<int> handshakes(0); std::string firstKey, seenHwid; bool sameDevice = true;
+    server.Post("/api/handshake", [&](const httplib::Request &req, httplib::Response &res) {
+        const auto body = nlohmann::json::parse(req.body);
+        const std::string key = body.at("deviceKey"), hwid = body.at("hwid");
+        if(!handshakes) { firstKey = key; seenHwid = hwid; } else sameDevice = sameDevice && key == firstKey && hwid == seenHwid;
+        const std::string token = "token-" + std::to_string(++handshakes);
+        res.set_content(nlohmann::json({{"success", true}, {"sessionToken", token}, {"config", {{"commandPrefix", "?"}}}}).dump(), "application/json");
+    });
+    server.Get("/api/probe", [&](const httplib::Request &req, httplib::Response &res) {
+        res.status = req.get_header_value("Authorization") == "Bearer token-2" ? 200 : 401; // the first session has expired
+        res.set_content("{}", "application/json");
+    });
+    const int port = server.bind_to_any_port("127.0.0.1"); assert(port > 0);
+    std::thread listener([&] { server.listen_after_bind(); });
+    const std::string base = "http://127.0.0.1:" + std::to_string(port);
+    ClientOptions().backendUrl = base;
+    assert(PerformSecurityHandshake(base, "SessionBot"));
+    assert(g_sessionToken == "token-1" && firstKey.size() == 64 && seenHwid == g_myHWID);
+    int status = 0;
+    for(const DWORD end = GetTickCount() + 8000; status != 200 && GetTickCount() < end; Sleep(5)) {
+        QueueBackendRequest("GET", "/api/probe", "", [&](const BackendResponse &res) { status = res ? res->status : -1; }, "probe");
+        PumpBackendHttp();
+    }
+    assert(status == 200 && handshakes == 2 && sameDevice && g_sessionToken == "token-2");
+    server.stop(); listener.join();
+    DeleteFileA((profile + "/RakSAMP/device.key").c_str()); RemoveDirectoryA((profile + "/RakSAMP").c_str()); RemoveDirectoryA(profile.c_str());
+    std::cout << "Session check: OK\n";
+    std::cout.flush();
+    TerminateProcess(GetCurrentProcess(), 0); // the static HTTP queue outlives main
+    return 0;
+}
 int main(int argc, char **argv) {
+    if(argc > 1 && std::string(argv[1]) == "--session") return SessionCheck();
     if(argc > 1 && std::string(argv[1]) == "--settings") return SettingsCheck();
     if(argc > 1 && std::string(argv[1]) == "--backend-api") return BackendApiCheck();
     ClientReplay().enabled = true;

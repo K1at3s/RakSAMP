@@ -22,7 +22,7 @@ module.exports = {
         if (role) {
             await interaction.reply({ content: T(`✅ Grole/Grank menülerini artık sadece <@&${role.id}> rolündekiler kullanabilir.`, `✅ Only members with <@&${role.id}> can now use the Grole/Grank menus.`), ephemeral: true });
         } else {
-            await interaction.reply({ content: T("✅ Kisitlama kaldirildi — herkes kullanabilir.", "✅ Restriction removed — everyone can use it."), ephemeral: true });
+            await interaction.reply({ content: T("✅ İzinli rol kaldırıldı — artık yalnızca yöneticiler kullanabilir. Herkese açmak için `@everyone` rolünü seç.", "✅ Allowed role removed — only server managers can use it now. Pick the `@everyone` role to open it to all members."), ephemeral: true });
         }
         console.log(`🔐 [ALLOWED-ROLE] guild=${interaction.guildId} -> ${role ? role.id : 'null'} (by ${interaction.user.tag})`);
     }

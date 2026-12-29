@@ -1,5 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js');
 const Guild = require('../models').Guild;
+const { hasGroupPermission } = require('../utils/permissions');
 
 // /dil <tr|en> — sunucunun bot dilini ayarlar/gosterir (embed + oyun ici duyurular).
 // Client dili 2 sn'lik grup chat poll'undan (GET /api/groupchat/poll -> lang) senkronlar,
@@ -32,6 +33,10 @@ module.exports = {
                     : '🌐 This server\'s language: **EN**. To change it: `/lang lang:tr`',
                 ephemeral: true
             });
+        }
+
+        if (!hasGroupPermission(interaction, guild)) {
+            return interaction.reply({ content: current === 'tr' ? '❌ Bu komutu kullanmaya yetkin yok.' : '❌ You do not have permission to use this command.', ephemeral: true });
         }
 
         await Guild.findOneAndUpdate(

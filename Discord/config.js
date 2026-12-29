@@ -25,13 +25,10 @@ function requiredSecret(name, minimumLength = 1) {
 
 const botToken = requiredSecret('DISCORD_BOT_TOKEN');
 const aesSecret = requiredSecret('RAKSAMP_AES_SECRET', 32);
-const corsOrigins = (process.env.RAKSAMP_CORS_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
-if (corsOrigins.some(origin => !/^https?:\/\/[^\s/]+(?::\d+)?$/i.test(origin))) {
-    throw new Error('RAKSAMP_CORS_ORIGINS must be a comma-separated list of origins');
-}
-
 module.exports = {
     PORT: Number.parseInt(process.env.PORT || '3001', 10),
+    // Only this computer by default. Set HOST=0.0.0.0 when clients connect from other machines.
+    HOST: process.env.HOST || '127.0.0.1',
     DISCORD_BOT_TOKEN: botToken,
     DB: 'mysql',
     MYSQL: {
@@ -44,7 +41,6 @@ module.exports = {
         connectionLimit: 5
     },
     AES_SECRET_KEY: crypto.createHash('sha256').update(aesSecret, 'utf8').digest(),
-    CORS_ORIGINS: corsOrigins,
     GOOGLE_SHEETS: {
         serviceAccountFile: process.env.GS_SERVICE_ACCOUNT_FILE || '',
         spreadsheetId: process.env.GS_SPREADSHEET_ID || '',

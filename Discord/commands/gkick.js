@@ -4,6 +4,7 @@ const Guild = require('../models').Guild;
 const { queueCommand } = require('../utils/commandOutbox');
 const { submit: submitTrackedCommand } = require('../utils/commandTracker');
 const { isOnline, replyOffline } = require('../utils/clientPresence');
+const { hasGroupPermission } = require('../utils/permissions');
 const { setPendingInteraction } = require('../utils/pendingReplies');
 
 module.exports = {
@@ -20,7 +21,7 @@ module.exports = {
         if (!guild || !guild.linkedHwids || guild.linkedHwids.length === 0) {
             return interaction.reply({ content: T("❌ Bu sunucu henuz bir RakSAMP istemcisine bagli degil.", "❌ No RakSAMP client is linked to this server."), ephemeral: true });
         }
-        if (guild.allowedRoleId && !interaction.member.roles.cache.has(guild.allowedRoleId) && !interaction.member.permissions.has('Administrator') && !interaction.member.permissions.has('ManageGuild') && interaction.guild.ownerId !== interaction.user.id) {
+        if (!hasGroupPermission(interaction, guild)) {
             return interaction.reply({ content: T("❌ Bu komutu kullanmaya yetkin yok.", "❌ You do not have permission to use this command."), ephemeral: true });
         }
         const hwid = guild.linkedHwids[0];

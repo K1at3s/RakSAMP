@@ -44,6 +44,34 @@ static unsigned long s_backendLinkGeneration = 0;
 static void ClearBackendSnapshots();
 static DurableResults &WarOutbox();
 void InvalidateBackendResponses() { ++s_backendLinkGeneration; ClearBackendSnapshots(); }
+std::string g_myHWID = "";
+std::string g_sessionToken = "";
+std::string g_commandPrefix = "";
+static std::string s_deviceKey; // see LoadOrCreateDeviceKey
+static std::string HandshakeBody() { return json({{"hwid", g_myHWID}, {"deviceKey", s_deviceKey}}).dump(); }
+static bool AcceptSession(const std::string &body) {
+    try {
+        const json data = json::parse(body);
+        if(!data.value("success", false)) return false;
+        g_sessionToken = data.at("sessionToken").get<std::string>();
+        g_commandPrefix = data.at("config").at("commandPrefix").get<std::string>();
+        BackendQueue().SetToken(g_sessionToken);
+        return !g_sessionToken.empty();
+    } catch(...) { return false; }
+}
+// The session ends after a day, and when the backend address or secret changes.
+static void RenewSession() {
+    static bool inFlight = false;
+    static DWORD lastTry = 0;
+    const DWORD now = ClientTick();
+    if(inFlight || s_deviceKey.empty() || (lastTry && now - lastTry < 10000)) return;
+    lastTry = now;
+    inFlight = BackendQueue().Submit("POST", "/api/handshake", HandshakeBody(), [](const BackendResponse &res) {
+        inFlight = false;
+        if(res && res->status == 200 && AcceptSession(res->body)) Log("[BACKEND] Session renewed.");
+        else Log("[BACKEND] Session could not be renewed (HTTP %d).", res ? res->status : 0);
+    }, "handshake");
+}
 static bool QueueBackend(const std::string &method, const std::string &path, const std::string &body,
     BackendHttpQueue::Callback callback, const std::string &key = "") {
     if(ClientReplay().enabled) {
@@ -56,14 +84,14 @@ static bool QueueBackend(const std::string &method, const std::string &path, con
         if(callback) ClientReplay().completions.push_back([callback, response]() { callback(response); });
         return true;
     }
-    bool queued = BackendQueue().Submit(method, path, body, callback, key);
+    bool queued = BackendQueue().Submit(method, path, body, [callback](const BackendResponse &response) {
+        if(response && response->status == 401) RenewSession();
+        if(callback) callback(response);
+    }, key);
     if(!queued && key.empty()) Log("[BACKEND] Request queue full: %s", path.c_str());
     return queued;
 }
 
-std::string g_myHWID = "";
-std::string g_sessionToken = "";
-std::string g_commandPrefix = "";
 std::string g_myGroupId = "";
 std::string g_myGroupName = "";
 std::string g_enemyGroupName = "";
@@ -142,49 +170,39 @@ bool PerformSecurityHandshake(const std::string& serverUrl, const char *nick) {
     }
     std::cout << "[HWID] " << g_myHWID << "\n";
 
+    char profile[MAX_PATH] = {};
+    if(GetEnvironmentVariableA("LOCALAPPDATA", profile, sizeof(profile)) && profile[0])
+        s_deviceKey = LoadOrCreateDeviceKey(std::string(profile) + "\\RakSAMP");
+    if(s_deviceKey.empty()) {
+        MessageBoxA(NULL, "Cihaz anahtari olusturulamadi. %LOCALAPPDATA%\\RakSAMP klasorune yazma iznini kontrol edin.", "RakSAMP", MB_OK | MB_ICONERROR);
+        return false;
+    }
+
     httplib::Client cli(serverUrl);
-    cli.set_connection_timeout(5);
-
-    json requestBody = { {"hwid", g_myHWID} };
     SetBackendTimeouts(cli);
-    auto res = cli.Post("/api/handshake", requestBody.dump(), "application/json");
-
-    if (res && res->status == 200) {
-        try {
-            auto data = json::parse(res->body);
-            if (data["success"] == true) {
-                g_sessionToken = data["sessionToken"].get<std::string>();
-                g_commandPrefix = data["config"]["commandPrefix"].get<std::string>();
-                g_isEngineActive = true;
-
-                std::cout << "-------------------------------------------\n";
-                std::cout << "-Â£Ã  [LISANS ONAYLANDI] Sunucuya baglaniliyor...\n";
-                std::cout << "-------------------------------------------\n";
-                InvalidateBackendResponses();
-                return true;
-            }
-        }
-        catch (...) {}
+    auto res = cli.Post("/api/handshake", HandshakeBody(), "application/json");
+    if (res && res->status == 200 && AcceptSession(res->body)) {
+        g_isEngineActive = true;
+        std::cout << "[LISANS ONAYLANDI] Sunucuya baglaniliyor...\n";
+        InvalidateBackendResponses();
+        return true;
     }
 
-    std::cout << "-------------------------------------------\n";
-    std::cout << "[LISANSSIZ CIHAZ] Erisim Yetkiniz Yok!\n";
-    CopyToClipboard(g_myHWID);
-    std::cout << "[HWID] Panoya kopyalandi: " << g_myHWID << "\n";
-    std::cout << "[INFO] Discord uzerinden yoneticiye bu kodu iletin.\n";
-    std::cout << "-------------------------------------------\n";
-
-    // Backend ayakta degilse (Discord botu kapalý) kullanýcýya belirgin uyari goster
-    if (!res || res->status != 200) {
-        MessageBoxA(NULL,
-            "Discord botu kapalý oldugu icin RakSAMP acilamiyor.\n\n"
-            "Lutfen Discord botunun (backend sunucusunun) calistigindan emin olun ve tekrar deneyin.\n\n"
-            "HWID panoya kopyalandi.",
-            "RakSAMP - Baþlanti Hatasi",
-            MB_OK | MB_ICONERROR);
-    }
-
-    Sleep(5000);
+    std::string code, message;
+    try { if(res) code = json::parse(res->body).value("errorCode", ""); } catch(...) {}
+    if(!res)
+        message = "Backend sunucusuna ulasilamadi: " + serverUrl + "\n\nDiscord botunun (backend) calistigindan ve adresin dogru oldugundan emin olun.";
+    else if(code == "CLIENT_OUTDATED" || res->status == 426)
+        message = "Backend bu istemci surumunu kabul etmiyor. Istemciyi guncelleyin.";
+    else if(code == "DEVICE_KEY_CHANGED")
+        message = "Bu HWID baska bir cihaz anahtarina bagli (Windows yeniden kuruldu ya da kullanici degisti).\n\nYoneticiye Discord uzerinden yeni anahtari onaylama istegi gonderildi. Onaydan sonra istemciyi yeniden acin.";
+    else if(res->status == 403) {
+        CopyToClipboard(g_myHWID);
+        message = "Bu cihaz henuz onaylanmamis.\n\nYoneticiye Discord uzerinden onay istegi gonderildi. Onaydan sonra istemciyi yeniden acin.\n\nHWID panoya kopyalandi.";
+    } else
+        message = "Backend istegi tamamlayamadi (HTTP " + std::to_string(res->status) + "). Backend ve MySQL kayitlarini kontrol edin.";
+    std::cout << "[HANDSHAKE] " << message << "\n";
+    MessageBoxA(NULL, message.c_str(), "RakSAMP - Baglanti", MB_OK | MB_ICONERROR);
     ExitProcess(0);
     return false;
 }
@@ -273,12 +291,22 @@ static bool s_unlinkPending = false;
 static DWORD s_unlinkRetryAt = 0;
 // ?guildid: bu HWID'i Discord sunucusuna baglar. Sonraki tum hwid tabanli
 // cagrilar (dil, grup chat, welcome...) o sunucuya cozulur.
+// ALREADY_LINKED: the bot belongs to another server and must leave it first.
 bool ServerSetGuildId(const char *guildId) {
     if(s_unlinkPending || !g_isEngineActive || !guildId || !*guildId) return false;
     const json body = {{"hwid", g_myHWID}, {"guildId", guildId}};
     return QueueBackendRequest("POST", "/api/guildid", body.dump(), [](const BackendResponse &res) {
-        bool ok = false;
-        try { ok = res && res->status == 200 && json::parse(res->body).value("success", false); } catch(...) {}
+        bool ok = false, linked = false;
+        try {
+            const json reply = json::parse(res ? res->body : "{}");
+            ok = res && res->status == 200 && reply.value("success", false);
+            linked = reply.value("errorCode", "") == "ALREADY_LINKED";
+        } catch(...) {}
+        if(linked) {
+            g_bridgeSuppressEcho++;
+            sendChat((char*)(g_langTurkish ? "!Bot baska bir Discord sunucusuna bagli. Once ?unlink yaz." : "!The bot is linked to another Discord server. Use ?unlink first."));
+            return;
+        }
         if(ok) InvalidateBackendResponses();
         g_bridgeSuppressEcho++;
         sendChat((char*)(ok ? (g_langTurkish ? "!Discord sunucusuna baglandi." : "!Linked to Discord guild.") : (g_langTurkish ? "!Discord baglantisi basarisiz." : "!Discord link failed.")));
@@ -292,7 +320,7 @@ void ProcessDiscordUnlink() {
     s_unlinkRetryAt = now;
     try {
 
-        json body = {{"sessionToken", g_sessionToken}};
+        json body = {{"hwid", g_myHWID}};
         const unsigned long generation = s_backendLinkGeneration;
         QueueBackend("POST", "/api/unlink", body.dump(), [generation](const BackendResponse &res) {
         if(generation != s_backendLinkGeneration) return;
@@ -593,7 +621,7 @@ static void FlushDiscordCommandStatuses() {
     s_statusInFlight = true;
     if(!QueueBackend("POST", "/api/command/status", status.dump(), [status](const BackendResponse &res) {
         s_statusInFlight = false;
-        if(!res || res->status >= 500) return;
+        if(!res || res->status >= 500 || res->status == 401) return; // kept and sent again
         if(!s_commandStatusOutbox.empty() && s_commandStatusOutbox.front() == status)
             s_commandStatusOutbox.erase(s_commandStatusOutbox.begin());
         FlushDiscordCommandStatuses();
@@ -602,11 +630,16 @@ static void FlushDiscordCommandStatuses() {
 void SendDiscordCommandStatus(const char *requesterId, const char *status, const char *reason) {
     if(!requesterId || !requesterId[0]) return;
     if(s_commandStatusOutbox.size() >= 100) s_commandStatusOutbox.erase(s_commandStatusOutbox.begin());
-    s_commandStatusOutbox.push_back({{"sessionToken", g_sessionToken}, {"requesterId", requesterId},
+    s_commandStatusOutbox.push_back({{"requesterId", requesterId},
         {"status", status}, {"reason", reason ? reason : ""}});
     FlushDiscordCommandStatuses();
 }
 
+// Answer to the Discord /remote command.
+static void SendRemoteReport(const std::string &requesterId, const char *kind, bool ok, const std::string &data) {
+    const json body = {{"requesterId", requesterId}, {"kind", kind}, {"ok", ok}, {"data", data}};
+    QueueBackendRequest("POST", "/api/bot/report", body.dump());
+}
 static unsigned long long CurrentUnixMilliseconds() {
     FILETIME value; GetSystemTimeAsFileTime(&value);
     ULARGE_INTEGER time; time.LowPart = value.dwLowDateTime; time.HighPart = value.dwHighDateTime;
@@ -720,14 +753,14 @@ static void ExecuteDiscordCommand(const json &c) {
                     std::cout << "Â­sÃ¦Ã‘ [COMMAND] Discord'dan /grank list istendi (req=" << requesterId.substr(0,6) << ")\n";
                     StartGrankList(requesterId.c_str(), guildId.c_str(), hwid2.c_str());
                 } else if (type == "get_status") {
-                    SendDiscordCommandStatus(requesterId.c_str(), "ok", GetAutoStatusJson().c_str());
+                    SendRemoteReport(requesterId, "status", true, GetAutoStatusJson());
                 } else if (type == "get_logs") {
-                    SendDiscordCommandStatus(requesterId.c_str(), "ok", GetLogsJson(50).c_str());
+                    SendRemoteReport(requesterId, "logs", true, GetLogsJson(50));
                 } else if (type == "get_settings") {
-                    SendDiscordCommandStatus(requesterId.c_str(), "ok", GetSettingsJson().c_str());
+                    SendRemoteReport(requesterId, "settings", true, GetSettingsJson());
                 } else if (type == "set_settings") {
                     const bool applied = c.contains("json") && c["json"].is_string() && UpdateSettingsFromJson(c["json"].get<std::string>());
-                    SendDiscordCommandStatus(requesterId.c_str(), applied ? "ok" : "failed", applied ? "settings applied" : "invalid settings");
+                    SendRemoteReport(requesterId, "settings", applied, applied ? GetSettingsJson() : std::string("invalid settings"));
                 } else if (!cmd.empty()) {
                     std::cout << "Â­sÃ„Â« [COMMAND] Discord'dan komut geldi: " << RedactLogSecrets(cmd) << "\n";
                     RunCommand((char *)cmd.c_str(), 1);

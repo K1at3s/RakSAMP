@@ -32,6 +32,7 @@ const License = db.model('licenses', {
         isApproved: { col: 'is_approved', type: 'int', def: 0 },
         welcomeEnabled: { col: 'welcome_enabled', type: 'int', def: 1 },
         welcomeMessage: { col: 'welcome_message', type: 'text', def: '' },
+        deviceKeyId: { col: 'device_key_id', type: 'text', def: null },
         createdAt: { col: 'created_at', type: 'text', def: () => new Date().toISOString() }
     }
 });

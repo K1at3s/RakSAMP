@@ -1,14 +1,14 @@
 // Ortak yetki + baglanti yardimcilari (komutlar arasi tekrari onlemek icin).
 // grole/grank/gkick/ginv/pm gibi yazma komutlari bu kapidan gecer.
 
-// guild.allowedRoleId ayarliysa o rol (veya Administrator/ManageGuild/sunucu sahibi) gerekir.
-// Ayarlanmamis ise kisitlama yoktur (herkes kullanir).
+// guild.allowedRoleId ayarliysa o rol gerekir; Administrator/ManageGuild/sunucu sahibi her zaman gecer.
+// Rol ayarlanmamissa yalnizca yoneticiler kullanir. Herkese acmak icin @everyone rolu secilir.
 function hasGroupPermission(interaction, guild) {
-    if (!guild || !guild.allowedRoleId) return true;
     const member = interaction.member;
     if (!member) return false;
-    if (member.roles?.cache?.has(guild.allowedRoleId) ||
-        (Array.isArray(member.roles) && member.roles.includes(guild.allowedRoleId))) return true;
+    const roleId = guild?.allowedRoleId;
+    if (roleId && (roleId === interaction.guildId || member.roles?.cache?.has(roleId) ||
+        (Array.isArray(member.roles) && member.roles.includes(roleId)))) return true;
     if (member.permissions && (member.permissions.has('Administrator') || member.permissions.has('ManageGuild'))) return true;
     if (interaction.guild && interaction.guild.ownerId === interaction.user.id) return true;
     return false;

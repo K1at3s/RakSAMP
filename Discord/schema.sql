@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS licenses (
     is_approved TINYINT NOT NULL DEFAULT 0,
     welcome_enabled TINYINT NOT NULL DEFAULT 1,
     welcome_message VARCHAR(255) NULL DEFAULT '',
+    device_key_id VARCHAR(255) NULL,           -- cihaz anahtarının özeti; ilk bağlantıda yazılır
     created_at VARCHAR(64) NULL
 );
 

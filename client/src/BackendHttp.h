@@ -34,6 +34,7 @@ public:
     }
     // Takes effect for the next request; the running one keeps its client.
     void SetBase(const std::string &base) { std::lock_guard<std::mutex> lock(mutex_); base_ = base; }
+    void SetToken(const std::string &token) { std::lock_guard<std::mutex> lock(mutex_); token_ = token; }
     bool Submit(const std::string &method, const std::string &path, const std::string &body,
         Callback callback, const std::string &key = "") {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -66,12 +67,12 @@ private:
     void Run() {
         for(;;) {
             Job job;
-            std::string base;
+            std::string base, token;
             { std::unique_lock<std::mutex> lock(mutex_);
               wake_.wait(lock, [this] { return stopping_ || !pending_.empty(); });
               if(stopping_) return;
               job = std::move(pending_.front()); pending_.pop_front();
-              base = base_;
+              base = base_; token = token_;
             }
             BackendResponse response;
             try {
@@ -79,6 +80,7 @@ private:
                     throw std::runtime_error("Backend request expired in queue");
                 httplib::Client client(base);
                 SetBackendTimeouts(client);
+                if(!token.empty()) client.set_bearer_token_auth(token);
                 auto result = job.method == "GET" ? client.Get(job.path.c_str()) :
                     client.Post(job.path.c_str(), job.body, "application/json");
                 if(result) response = std::make_shared<httplib::Response>(*result);
@@ -92,7 +94,7 @@ private:
             }
         }
     }
-    std::string base_;
+    std::string base_, token_;
     std::mutex mutex_;
     std::condition_variable wake_;
     std::deque<Job> pending_;

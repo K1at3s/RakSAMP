@@ -74,6 +74,22 @@ static void TestIdentityAndQuery() {
     assert(params.size() == 1 && params.find("group")->second == raw);
 }
 
+static void TestDeviceKey() {
+    const std::string dir = "client/tests/obj/safety/key-" + std::to_string(GetCurrentProcessId()), path = dir + "\\device.key";
+    std::vector<std::string> keys(8);
+    std::vector<std::thread> starts;
+    for(std::string &key : keys) starts.emplace_back([&key, &dir] { key = LoadOrCreateDeviceKey(dir); });
+    for(std::thread &start : starts) start.join();
+    assert(keys[0].size() == 64);
+    for(const std::string &key : keys) assert(key == keys[0]); // clients started together agree on one key
+    assert(LoadOrCreateDeviceKey(dir) == ReadDeviceKey(path));
+    { std::ofstream broken(path, std::ios::trunc); broken << "not-a-key"; }
+    const std::string replaced = LoadOrCreateDeviceKey(dir);
+    assert(replaced.size() == 64 && replaced != keys[0] && ReadDeviceKey(path) == replaced);
+    DeleteFileA(path.c_str()); assert(RemoveDirectoryA(dir.c_str())); // no temporary file left behind
+    assert(LoadOrCreateDeviceKey("client/tests/obj/missing/missing").empty());
+}
+
 static void TestBackgroundHttp() {
     httplib::Server server;
     std::mutex mutex; std::condition_variable wake;
@@ -182,6 +198,6 @@ static void TestDurableResultsAndPrivacy() {
 }
 
 int main() {
-    TestPackets(); TestIdentityAndQuery(); TestBackgroundHttp(); TestOperationIsolation(); TestDurableResultsAndPrivacy();
+    TestPackets(); TestIdentityAndQuery(); TestDeviceKey(); TestBackgroundHttp(); TestOperationIsolation(); TestDurableResultsAndPrivacy();
     std::cout << "Client safety: OK (truncated packets, bounds, identity, URL encoding, stalled/offline HTTP)\n";
 }

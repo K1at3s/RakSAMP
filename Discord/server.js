@@ -1,6 +1,4 @@
 const express = require('express');
-const http = require('http');
-const { Server } = require('socket.io');
 const crypto = require('crypto');
 const { Client, GatewayIntentBits, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, StringSelectMenuBuilder, ChannelType, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
 
@@ -9,8 +7,8 @@ const License = require('./models').License;
 const Guild = require('./models').Guild;
 const guildUtils = require('./utils/guildUtils');
 const { hasGroupPermission } = require('./utils/permissions');
-const socketStore = require('./utils/socketStore');
 const { markOnline, isOnline, shouldWarn } = require('./utils/clientPresence');
+const { createClientAuth, createRateLimit, maskHwid, HWID_PATTERN, DEVICE_KEY_PATTERN } = require('./utils/clientAuth');
 const commandTracker = require('./utils/commandTracker');
 const { loadCommands, registerCommands, registerForGuild, handleInteraction } = require('./handlers/commandHandler');
 const db = require('./db');
@@ -42,19 +40,29 @@ async function hasGrolePermission(interaction){
     }
 }
 
-// --- EXPRESS & SOCKET.IO SETUP ---
+// --- EXPRESS SETUP ---
 const app = express();
-app.use(express.json());
-const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: config.CORS_ORIGINS } });
+app.use(express.json({ limit: '1mb' }));
+// Express 4 ignores rejected promises: forward them to the error handler at the end of this file.
+for (const method of ['get', 'post']) {
+    const register = app[method].bind(app);
+    app[method] = (path, ...handlers) => register(path, ...handlers.map(handler => (req, res, next) =>
+        Promise.resolve().then(() => handler(req, res, next)).catch(next)));
+}
 
-// --- MYSQL (db.js shim) ---
-require('./db').init().then(() => console.log(`✔ Veri katmanı hazır (DB=${config.DB})`)).catch(err => console.error(err));
+const clientAuth = createClientAuth({
+    secret: config.AES_SECRET_KEY,
+    findLicense: hwid => License.findOne({ hwid }),
+    bindKey: async (hwid, keyId) => (await db.execute(
+        'UPDATE licenses SET device_key_id=? WHERE hwid=? AND device_key_id IS NULL', [keyId, hwid])).affectedRows === 1
+});
 
 // --- DISCORD BOT SETUP ---
 const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
 });
+
+client.on('error', err => console.error('Discord baglanti hatasi:', err.message)); // dinleyici yoksa surec kapanir
 
 client.once('clientReady', async () => {
     loadCommands();
@@ -73,7 +81,14 @@ client.on('guildCreate', async (guild) => {
     await registerForGuild(guild, data);
 });
 
-client.on('interactionCreate', async (interaction) => {
+client.on('interactionCreate', interaction => handleClientInteraction(interaction).catch(async err => {
+    console.error('Etkilesim hatasi:', err);
+    if (!interaction.isRepliable()) return;
+    const message = { content: interaction.locale === 'tr' ? '❌ İşlem tamamlanamadı, tekrar dene.' : '❌ The action could not be completed, try again.', ephemeral: true };
+    await (interaction.replied || interaction.deferred ? interaction.followUp(message) : interaction.reply(message)).catch(() => {});
+}));
+
+async function handleClientInteraction(interaction) {
     // /grole interaktif: uye secimi -> rol secimi (DB izinli rol kontrolu)
     if (interaction.isStringSelectMenu() && interaction.customId.startsWith('grole_member_select:')) {
         const gG = await Guild.findOne({ guildId: interaction.guildId });
@@ -238,38 +253,37 @@ client.on('interactionCreate', async (interaction) => {
         if (!msg) return interaction.reply({ content: L(gG, '❌ Liste bulunamadı.', '❌ List not found.'), ephemeral: true });
         return interaction.update(msg);
     }
-    // Lisans Onaylama Butonları (yalnızca sahip; başkası basarsa uyar)
-    if (interaction.isButton() && (interaction.customId.startsWith('approve_') || interaction.customId.startsWith('reject_'))) {
+    // Lisans / cihaz anahtari butonlari (yalnızca sahip; başkası basarsa uyar)
+    // customId: <approve|reject|denykey>_<hwid>[_<deviceKeyId>]
+    const licenseButton = interaction.isButton() && /^(approve|reject|denykey)_([^_]+)(?:_([a-f0-9]{32}))?$/.exec(interaction.customId);
+    if (licenseButton) {
         const licenseGuild = await Guild.findOne({ guildId: interaction.guildId });
         if (interaction.user.id !== OWNER_ID || interaction.guildId !== OWNER_GUILD_ID) {
             return interaction.reply({ content: L(licenseGuild, 'Bu butonları yalnızca sunucu sahibi kullanabilir.', 'Only the server owner can use these buttons.'), ephemeral: true });
         }
-        const hwid = interaction.customId.replace(/^(approve|reject)_/, '');
-
-        if (interaction.customId.startsWith('approve_')) {
-            await License.findOneAndUpdate({ hwid }, { isApproved: true }, { upsert: true });
-            const embed = new EmbedBuilder()
-                .setTitle(L(licenseGuild, '✅ HWID Lisansı Onaylandı', '✅ HWID License Approved'))
-                .setDescription(L(licenseGuild, `**HWID:** \`${hwid}\` cihazına erişim izni verildi.`, `Access granted to device **HWID:** \`${hwid}\`.`))
-                .setColor(0x00FF00)
-                .setTimestamp();
-            await interaction.update({ embeds: [embed], components: [] });
-        } else {
+        const [, action, hwid, keyId] = licenseButton;
+        let title, text, color;
+        if (action === 'approve') {
+            await License.findOneAndUpdate({ hwid }, { isApproved: true, deviceKeyId: keyId || null }, { upsert: true });
+            title = L(licenseGuild, '✅ HWID Lisansı Onaylandı', '✅ HWID License Approved');
+            text = L(licenseGuild, `**HWID:** \`${hwid}\` cihazına erişim izni verildi.`, `Access granted to device **HWID:** \`${hwid}\`.`);
+            color = 0x00FF00;
+        } else if (action === 'reject') {
             await License.findOneAndUpdate({ hwid }, { isApproved: false }, {});
-            const embed = new EmbedBuilder()
-                .setTitle(L(licenseGuild, '❌ HWID Lisansı Reddedildi', '❌ HWID License Rejected'))
-                .setDescription(L(licenseGuild, `**HWID:** \`${hwid}\` cihazına erişim izni verilmedi.`, `Access denied to device **HWID:** \`${hwid}\`.`))
-                .setColor(0xFF0000)
-                .setTimestamp();
-            await interaction.update({ embeds: [embed], components: [] });
+            title = L(licenseGuild, '❌ HWID Lisansı Reddedildi', '❌ HWID License Rejected');
+            text = L(licenseGuild, `**HWID:** \`${hwid}\` cihazına erişim izni verilmedi.`, `Access denied to device **HWID:** \`${hwid}\`.`);
+            color = 0xFF0000;
+        } else {
+            title = L(licenseGuild, '❌ Yeni Cihaz Anahtarı Reddedildi', '❌ New Device Key Rejected');
+            text = L(licenseGuild, `**HWID:** \`${hwid}\` — önceki cihaz anahtarı geçerli kalıyor.`, `**HWID:** \`${hwid}\` — the previous device key stays valid.`);
+            color = 0xFF0000;
         }
-        return;
+        clientAuth.forget(hwid);
+        return interaction.update({ embeds: [new EmbedBuilder().setTitle(title).setDescription(text).setColor(color).setTimestamp()], components: [] });
     }
 
     await handleInteraction(interaction);
-});
-
-client.login(config.DISCORD_BOT_TOKEN).catch(console.error);
+}
 
 // --- YARDIMCI FONKSİYONLAR ---
 
@@ -290,25 +304,16 @@ function queueOutbox(hwid, payload) {
 const { setClient, sendToGuildChannel } = require('./utils/discordNotifier');
 setClient(client);
 
-// RakSAMP isteğini bağlı Discord sunucusuna eşle
+// RakSAMP isteğini bağlı Discord sunucusuna eşle (hwid'i requireClient dogrular)
 async function resolveGuildForRakSAMP(body) {
-    if (body.groupId) return guildUtils.getGuild(body.groupId);
-
-    let hwid = body.hwid || null;
-    if (!hwid && body.sessionToken) {
-        try {
-            hwid = decryptSession(body.sessionToken).hwid;
-        } catch (e) {}
-    }
-    if (hwid) return guildUtils.getGuildByHwid(hwid);
-
-    return null;
+    return guildUtils.getGuildByHwid(body.hwid);
 }
 
 // HWID lisans bildirimi — sahibin sabit log kanalına butonlu embed atar (otomatik).
 // Kategori: "<grup ismi> - Logs/Logları" (bot diline gore) sahip sunucusunda olusturulur
 // ve sabit log kanali o kategorinin icine tasinir. (Metinler sahip sunucusunun dilini kullanir.)
-async function notifyUnapprovedDevice(hwid) {
+// newKey: lisans zaten onayli ama istek baska bir cihaz anahtariyla geldi.
+async function notifyUnapprovedDevice(hwid, keyId, newKey) {
     try {
         // Grup adi + dil: once hwid'e bagli guild, yoksa sahip guild kaydindan.
         const guildRec = await guildUtils.getGuild(OWNER_GUILD_ID);
@@ -341,18 +346,21 @@ async function notifyUnapprovedDevice(hwid) {
 
         const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder()
-                .setCustomId(`approve_${hwid}`)
-                .setLabel(L(guildRec, '✅ Lisans Onayla', '✅ Approve License'))
+                .setCustomId(`approve_${hwid}_${keyId}`)
+                .setLabel(newKey ? L(guildRec, '✅ Yeni Anahtarı Onayla', '✅ Approve New Key') : L(guildRec, '✅ Lisans Onayla', '✅ Approve License'))
                 .setStyle(ButtonStyle.Success),
             new ButtonBuilder()
-                .setCustomId(`reject_${hwid}`)
+                .setCustomId(`${newKey ? 'denykey' : 'reject'}_${hwid}`)
                 .setLabel(L(guildRec, '❌ Reddet', '❌ Reject'))
                 .setStyle(ButtonStyle.Danger)
         );
 
         const embed = new EmbedBuilder()
-            .setTitle(L(guildRec, '⚠️ Lisanssız Cihaz Girişi Belirlendi', '⚠️ Unlicensed Device Detected'))
-            .setDescription(L(guildRec, `Yetkisiz bir RakSAMP istemcisi bağlanmaya çalıştı.\n\n**HWID:** \`${hwid}\``, `An unauthorized RakSAMP client tried to connect.\n\n**HWID:** \`${hwid}\``))
+            .setTitle(newKey ? L(guildRec, '⚠️ Cihaz Anahtarı Değişti', '⚠️ Device Key Changed') : L(guildRec, '⚠️ Lisanssız Cihaz Girişi Belirlendi', '⚠️ Unlicensed Device Detected'))
+            .setDescription((newKey
+                ? L(guildRec, 'Lisanslı bir HWID farklı bir cihaz anahtarıyla bağlanmaya çalıştı. Windows yeniden kurulduysa ya da kullanıcı değiştiyse normaldir; bunu siz yapmadıysanız reddedin.', 'A licensed HWID tried to connect with a different device key. This is normal after reinstalling Windows or switching the Windows user; reject it if this was not you.')
+                : L(guildRec, 'Yetkisiz bir RakSAMP istemcisi bağlanmaya çalıştı.', 'An unauthorized RakSAMP client tried to connect.'))
+                + `\n\n**HWID:** \`${hwid}\`\n**${L(guildRec, 'Anahtar özeti', 'Key fingerprint')}:** \`${keyId.slice(0, 8)}\``)
             .setColor(0xFF0000)
             .setTimestamp();
 
@@ -362,52 +370,25 @@ async function notifyUnapprovedDevice(hwid) {
     }
 }
 
-// Session token'dan hwid çöz (AES)
-function decryptSession(sessionToken) {
-    const [ivHex, encrypted] = sessionToken.split(':');
-    const iv = Buffer.from(ivHex, 'hex');
-    const decipher = crypto.createDecipheriv('aes-256-cbc', config.AES_SECRET_KEY, iv);
-    let decrypted = decipher.update(encrypted, 'hex', 'utf8');
-    decrypted += decipher.final('utf8');
-    return JSON.parse(decrypted);
-}
-
 // --- REST API: HANDSHAKE & SECURITY ---
-app.post('/api/handshake', async (req, res) => {
-    const { hwid } = req.body;
+app.post('/api/handshake', createRateLimit({ limit: 30, windowMs: 60000 }), async (req, res) => {
+    const { hwid, deviceKey } = req.body || {};
+    if (!HWID_PATTERN.test(hwid)) return res.status(400).json({ success: false, errorCode: 'INVALID_HWID', message: 'HWID eksik veya geçersiz.' });
+    if (!DEVICE_KEY_PATTERN.test(deviceKey)) return res.status(426).json({ success: false, errorCode: 'CLIENT_OUTDATED', message: 'İstemciyi güncelle.' });
 
-    if (!hwid) {
-        return res.status(400).json({ success: false, message: "HWID eksik." });
+    const { state, keyId, token } = await clientAuth.handshake(hwid, deviceKey);
+    if (state === 'approved') return res.json({ success: true, sessionToken: token, config: { commandPrefix: '?' } });
+
+    if (state === 'unlicensed' && !(await License.findOne({ hwid }))) {
+        await License.create({ hwid, isApproved: false }).catch(err => { if (err.code !== 'ER_DUP_ENTRY') throw err; });
     }
-
-    let record = await License.findOne({ hwid });
-
-    if (!record || !record.isApproved) {
-        if (!record) {
-            await License.create({ hwid, isApproved: false });
-        }
-
-        await notifyUnapprovedDevice(hwid);
-
-        return res.status(403).json({ success: false, message: "Cihaz lisanslı değil veya onay bekliyor." });
-    }
-
-    // Lisanslı Cihaz İçin Güvenli Oturum Token'ı Üret (AES)
-    const sessionData = JSON.stringify({ hwid, timestamp: Date.now() });
-    const iv = crypto.randomBytes(16);
-    const cipher = crypto.createCipheriv('aes-256-cbc', config.AES_SECRET_KEY, iv);
-    let encrypted = cipher.update(sessionData, 'utf8', 'hex');
-    encrypted += cipher.final('hex');
-    const sessionToken = iv.toString('hex') + ':' + encrypted;
-
-    return res.json({
-        success: true,
-        sessionToken,
-        config: {
-            commandPrefix: "?"
-        }
-    });
+    // Kanal spam'i: genelde 3 sn'de bir, ayni istek icin 10 dakikada bir bildirim.
+    if (shouldWarn('license-notify', 3000) && shouldWarn(`license:${hwid}:${keyId}`, 600000)) notifyUnapprovedDevice(hwid, keyId, state === 'new-key');
+    return res.status(403).json({ success: false, errorCode: state === 'new-key' ? 'DEVICE_KEY_CHANGED' : 'NOT_APPROVED', fingerprint: keyId.slice(0, 8), message: 'Cihaz lisanslı değil veya onay bekliyor.' });
 });
+
+// Everything below needs the session token from the handshake.
+app.use('/api', (req, res, next) => clientAuth.requireClient(req, res, next).catch(next));
 
 // RakSAMP /gstats verisi geldiğinde bağlı sunucunun gstats kanalına embed olarak yaz.
 // requesterId geldiyse sonuç, komutu çalıştıran Discord kullanıcısına reply olarak gönderilir
@@ -664,7 +645,7 @@ app.post('/api/killlist', async (req, res) => {
     }
     const mismatch = validateKillListContext(body, guild.groupName);
     if (mismatch) {
-        console.error(`KILLLIST REJECTED: bot=${body.playerName || '?'} hwid=${body.hwid || '?'} reason=${mismatch}`);
+        console.error(`KILLLIST REJECTED: bot=${body.playerName || '?'} hwid=${maskHwid(body.hwid) || '?'} reason=${mismatch}`);
         return res.status(409).json({ success: false, message: mismatch });
     }
     const isTr = body.lang === 'tr' || (body.lang !== 'en' && guild.lang === 'tr');
@@ -727,7 +708,7 @@ const mvpDmg = Number(body.mvpDmg) || 0;
         allowSend => sendWarResult(guild, embed, marker, allowSend));
     if (!delivered.success) return res.status(503).json(delivered);
     const channelId = delivered.channelId;
-    console.log(`⚔️ KILLLIST (bot=${body.playerName}, hwid=${body.hwid}, zone=${body.zone || '?'}, war=${body.warId}, guild=${guild.guildId}, kanal=${channelId}, dil=${isTr ? 'tr' : 'en'}): ${won ? 'WIN' : 'LOSE'} ${redName} vs ${blueName} (${redKills}-${blueKills})`);
+    console.log(`⚔️ KILLLIST (bot=${body.playerName}, hwid=${maskHwid(body.hwid)}, zone=${body.zone || '?'}, war=${body.warId}, guild=${guild.guildId}, kanal=${channelId}, dil=${isTr ? 'tr' : 'en'}): ${won ? 'WIN' : 'LOSE'} ${redName} vs ${blueName} (${redKills}-${blueKills})`);
     return res.json({ success: true, channelId });
 });
 
@@ -1028,7 +1009,7 @@ app.post('/api/welcome/toggle', async (req, res) => {
     lic.welcomeEnabled = typeof body.enabled === 'boolean' ? body.enabled : !lic.welcomeEnabled;
     await lic.save();
 
-    console.log(`👋 WELCOME TOGGLE (hwid=${hwid}): ${lic.welcomeEnabled ? 'AÇILDI' : 'KAPANDI'}`);
+    console.log(`👋 WELCOME TOGGLE (hwid=${maskHwid(hwid)}): ${lic.welcomeEnabled ? 'AÇILDI' : 'KAPANDI'}`);
     return res.json({ success: true, enabled: !!lic.welcomeEnabled });
 });
 
@@ -1050,7 +1031,7 @@ app.post('/api/welcome/message', async (req, res) => {
     lic.welcomeMessage = welcomeMessage;
     await lic.save();
 
-    console.log(`✉️ WELCOME MSG (hwid=${hwid}): ${welcomeMessage || '(silindi)'}`);
+    console.log(`✉️ WELCOME MSG (hwid=${maskHwid(hwid)}): ${welcomeMessage || '(silindi)'}`);
     return res.json({ success: true, welcomeMessage });
 });
 
@@ -1102,8 +1083,9 @@ app.get('/api/welcome/peruser/list', async (req, res) => {
 });
 
 // Discord'dan oyuna komut iletme (client /api/command/poll ile çeker)
-const { queueCommand, drainCommands } = require('./utils/commandOutbox');
+const { drainCommands } = require('./utils/commandOutbox');
 const { getPendingInteraction, removePendingInteraction } = require('./utils/pendingReplies');
+const { buildRemoteReport } = require('./commands/remote');
 
 // Komut bekleme kuyruğunu oyundan çek (polling)
 app.get('/api/command/poll', async (req, res) => {
@@ -1118,37 +1100,22 @@ app.get('/api/command/poll', async (req, res) => {
 
 // Client acknowledgements and game-confirmed results belong to the authenticated HWID.
 app.post('/api/command/status', (req, res) => {
-    const { sessionToken, requesterId, status, reason } = req.body || {};
-    let hwid;
-    try { hwid = decryptSession(sessionToken).hwid; }
-    catch { return res.status(401).json({ success: false }); }
+    const { requesterId, status, reason } = req.body || {};
     if (!['processing', 'succeeded', 'failed', 'timeout'].includes(status) || typeof requesterId !== 'string') {
         return res.status(400).json({ success: false });
     }
-    const accepted = commandTracker.update(requesterId, hwid, status, typeof reason === 'string' ? reason : '');
+    const accepted = commandTracker.update(requesterId, req.hwid, status, typeof reason === 'string' ? reason : '');
     return res.json({ success: accepted });
 });
 
-// --- /api/grole: Discord'dan grup rol degisikligi (paginated /grole otomasyonu) ---
-app.post('/api/grole', async (req, res) => {
-    const { hwid, target, role, requesterId } = req.body || {};
-    if (!hwid || !target || !role) return res.status(400).json({ error: 'hwid, target, role gerekli' });
-    if (!isOnline(hwid)) return res.json({ success: false, message: 'Client kapalı — bot oyunda değil.' });
-    const roleMap = { mem: 'Member', co: 'Co-Leader', memb: 'Member' };
-    const fullRole = roleMap[role] || role;
-    queueCommand(hwid, { type: 'grole', target, role: fullRole, requesterId: requesterId || '' });
-    console.log(`👤 [GROLE] Kuyruğa alındı: ${target} -> ${fullRole} (hwid=${hwid.slice(0,8)})`);
-    return res.json({ success: true });
-});
-
-// --- /api/grank: Discord'dan grup rank degisikligi (paginated /grank otomasyonu) ---
-app.post('/api/grank', async (req, res) => {
-    const { hwid, target, rank, requesterId } = req.body || {};
-    if (!hwid || !target || !rank) return res.status(400).json({ error: 'hwid, target, rank gerekli' });
-    if (!hwid || !target || !rank) return res.status(400).json({ error: 'hwid, target, rank gerekli' });
-    if (!isOnline(hwid)) return res.json({ success: false, message: 'Client kapalı — bot oyunda değil.' });
-    queueCommand(hwid, { type: 'grank', target, rank, requesterId: requesterId || '' });
-    console.log(`🏷️ [GRANK] Kuyruğa alındı: ${target} -> ${rank} (hwid=${hwid.slice(0,8)})`);
+// Answer to /remote (status, logs, settings): shown only to the person who asked.
+app.post('/api/bot/report', async (req, res) => {
+    const { requesterId, kind, ok, data } = req.body || {};
+    const interaction = getPendingInteraction(String(requesterId || ''));
+    if (!interaction || interaction.remoteHwid !== req.hwid) return res.json({ success: false });
+    removePendingInteraction(String(requesterId));
+    const guild = await Guild.findOne({ guildId: interaction.guildId });
+    await interaction.editReply(buildRemoteReport(guild, String(kind || ''), ok === true, String(data || '')));
     return res.json({ success: true });
 });
 
@@ -1347,54 +1314,10 @@ app.post('/api/grank/ranklist', async (req, res) => {
     return res.json({ success: true });
 });
 
-// --- SOCKET.IO REALTIME EVENTS ---
-io.on('connection', (socket) => {
-    console.log(`🔌 Yeni RakSAMP İstemcisi Bağlandı: ${socket.id}`);
-
-    // İstemci HWID'sini bildirir (war/gstats hedeflemesi için)
-    socket.on('register', (data) => {
-        const hwid = (data && data.hwid) ? String(data.hwid) : null;
-        socketStore.register(hwid, socket);
-        console.log(`🎯 İstemci kaydedildi: ${socket.id} → HWID: ${hwid || 'bilinmiyor'}`);
-    });
-
-    socket.on('gstats_response', (data) => {
-        console.log(`📊 /gstats Verisi Alındı:`, data);
-        // C++ client httplib kullandığı için socket.emit almaz; burada socket üzerinden gelen
-        // veriyi doğrudan /api/gstats aynı kanal mantığıyla işleyelim (fallback).
-        const { guildId, statsText } = data || {};
-        if (guildId && statsText) {
-            resolveGuildForRakSAMP({ groupId: guildId }).then(async (guild) => {
-                if (!guild) return;
-                const channelId = guild.gstatsChannelId || null;
-                if (channelId) {
-                    try {
-                        const channel = await client.channels.fetch(channelId);
-                        if (channel) {
-                            const clean = String(statsText).replace(/\{[0-9a-fA-F]{6}\}/g, '').trim();
-                            const embed = new EmbedBuilder()
-                                .setTitle(L(guild, '📊 Grup İstatistikleri', '📊 Group Stats'))
-                                .setDescription(clean.slice(0, 3000))
-                                .setColor(0x3498DB)
-                                .setTimestamp();
-                            await channel.send({ embeds: [embed] });
-                        }
-                    } catch (e) {
-                        console.error("GStats socket gönderim hatası:", e);
-                    }
-                }
-            });
-        }
-    });
-
-    socket.on('disconnect', () => {
-        socketStore.unregister(socket);
-        console.log(`❌ İstemci Ayrıldı: ${socket.id}`);
-    });
-});
-
 // Discord grup chat kanalında ! ile başlayan mesajları oyun içine ilet
-client.on('messageCreate', async (message) => {
+client.on('messageCreate', message => bridgeDiscordMessage(message).catch(err => console.error('Discord koprusu:', err.message)));
+
+async function bridgeDiscordMessage(message) {
     if (message.author.bot) return;
     if (!message.guild) return;
     if (!message.content || !message.content.startsWith('!')) return;
@@ -1418,7 +1341,7 @@ client.on('messageCreate', async (message) => {
     for (const hwid of lives) {
         queueOutbox(hwid, payload);
     }
-});
+}
 
 // --- GRUP CHAT <-> DISCORD KÖPRÜSÜ ---
 // Oyun içi ?discordchat — MongoDB'deki aç/kapa durumunu değiştir
@@ -1513,12 +1436,8 @@ app.get('/api/groupchat/poll', async (req, res) => {
 
 // Only an authenticated client may detach its own Discord links.
 app.post('/api/unlink', async (req, res) => {
-    let hwid;
-    try { hwid = decryptSession(req.body?.sessionToken).hwid; }
-    catch { return res.status(401).json({ success: false }); }
-    if (!hwid) return res.status(401).json({ success: false });
     try {
-        const result = await unlinkDevice(hwid);
+        const result = await unlinkDevice(req.hwid);
         return res.json({ success: true, ...result });
     } catch (err) {
         console.error('UNLINK:', err.message);
@@ -1531,17 +1450,20 @@ app.post('/api/unlink', async (req, res) => {
 // mevcut tüm hwid tabanlı çağrılar (lang, groupchat, welcome...) otomatik çözülür.
 app.post('/api/guildid', async (req, res) => {
     const body = req.body || {};
-    const hwid = String(body.hwid || '').trim();
+    const hwid = req.hwid;
     const guildId = String(body.guildId || '').trim();
-    if (!hwid || !/^\d+$/.test(guildId)) {
-        return res.json({ success: false, message: "Gecersiz guild id." });
+    // Only servers this Discord bot has joined; anything else would create an unusable record.
+    if (!client.guilds.cache.has(guildId)) {
+        return res.json({ success: false, errorCode: 'UNKNOWN_GUILD', message: "Gecersiz guild id." });
     }
+    const current = await guildUtils.getGuildByHwid(hwid);
+    if (current && current.guildId !== guildId) return res.json({ success: false, errorCode: 'ALREADY_LINKED' });
     const guild = await guildUtils.getGuild(guildId);
     if (!guild.linkedHwids.includes(hwid)) {
         guild.linkedHwids.push(hwid);
         await guild.save();
     }
-    console.log(`🔗 GUILDID (hwid=${hwid} -> guild=${guildId})`);
+    console.log(`🔗 GUILDID (hwid=${maskHwid(hwid)} -> guild=${guildId})`);
     return res.json({ success: true, guildId: guild.guildId });
 });
 
@@ -1734,7 +1656,7 @@ app.post('/api/bot/status', async (req, res) => {
              ON DUPLICATE KEY UPDATE ${setClause}`,
             params
         );
-        console.log(`🤖 BOT-STATUS: '${name}' (hwid=${body.hwid || '?'}, group=${body.groupName || '?'}) DB'ye yazildi (zscan=${body.zscan !== undefined ? (body.zscan ? 1 : 0) : 'korundu'}, gzt=${body.gzt !== undefined ? (body.gzt ? 1 : 0) : 'korundu'}, zgrp=${body.zgrp !== undefined ? (body.zgrp ? 1 : 0) : 'korundu'})`);
+        console.log(`🤖 BOT-STATUS: '${name}' (hwid=${maskHwid(body.hwid) || '?'}, group=${body.groupName || '?'}) DB'ye yazildi (zscan=${body.zscan !== undefined ? (body.zscan ? 1 : 0) : 'korundu'}, gzt=${body.gzt !== undefined ? (body.gzt ? 1 : 0) : 'korundu'}, zgrp=${body.zgrp !== undefined ? (body.zgrp ? 1 : 0) : 'korundu'})`);
         return res.json({ success: true });
     } catch (err) {
         console.error('BOT-STATUS hatasi:', err.message);
@@ -1775,6 +1697,34 @@ app.get('/api/bot/toggles', async (req, res) => {
     }
 });
 
-server.listen(config.PORT, () => {
-    console.log(`🚀 VDS Backend Aktif! Port: ${config.PORT}`);
+app.use('/api', (req, res) => res.status(404).json({ success: false, errorCode: 'NOT_FOUND' }));
+
+// Bad JSON is the client's fault (4xx); the rest is mostly MySQL being unreachable.
+app.use((err, req, res, next) => {
+    const status = err.status >= 400 && err.status < 500 ? err.status : 503;
+    if (status === 503) console.error(`API hatasi (${req.method} ${req.path}):`, err.code || '', err.message);
+    if (res.headersSent) return next(err);
+    return res.status(status).json({ success: false, errorCode: status === 503 ? 'DATABASE_OPERATION_FAILED' : 'BAD_REQUEST' });
 });
+
+// MySQL may start after the bot; keep trying until the tables are ready.
+async function initDatabase() {
+    for (let wait = 5000; ; wait = Math.min(wait * 2, 60000)) {
+        try { await db.init(); return console.log(`✔ Veri katmanı hazır (DB=${config.DB})`); }
+        catch (err) { console.error(`MySQL hazir degil (${err.code || err.message}); ${wait / 1000} sn sonra yeniden denenecek.`); }
+        await new Promise(resolve => setTimeout(resolve, wait));
+    }
+}
+
+function start() {
+    process.on('unhandledRejection', err => console.error('Yakalanmamis hata:', err));
+    initDatabase();
+    client.login(config.DISCORD_BOT_TOKEN).catch(err => console.error('Discord girisi basarisiz:', err.message));
+    app.listen(config.PORT, config.HOST, () => {
+        console.log(`🚀 VDS Backend Aktif! ${config.HOST}:${config.PORT}`);
+        if (config.HOST === '127.0.0.1') console.log('   Yalnizca bu bilgisayardaki istemciler baglanabilir; uzak istemciler icin .env: HOST=0.0.0.0');
+    }).on('error', err => { console.error('API baslatilamadi:', err.message); process.exit(1); });
+}
+
+if (require.main === module) start();
+module.exports = { app, client, clientAuth };

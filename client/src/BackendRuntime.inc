@@ -19,7 +19,7 @@ void ProcessDurableResults() {
         if(delivered) {
             if(!WarOutbox().Ack(body.value("hwid", ""), body.value("warId", ""))) Log("[OUTBOX] Delivered but acknowledgement could not be saved; backend deduplication required.");
             else Log("[OUTBOX] War result delivered: %s", body.value("warId", "").c_str());
-        } else if(response && response->status >= 400 && response->status < 500 && response->status != 408 && response->status != 429) {
+        } else if(response && response->status >= 400 && response->status < 500 && response->status != 401 && response->status != 403 && response->status != 408 && response->status != 429) {
             const std::string reason = "HTTP " + std::to_string(response->status) + ": result rejected";
             if(WarOutbox().Quarantine(body.value("hwid", ""), body.value("warId", ""), reason))
                 s_resultWarning = "rejected result preserved in .failed file";

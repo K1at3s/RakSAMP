@@ -99,6 +99,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
         for (const name of ['grole', 'grank', 'gkick', 'ginv']) {
             const slash = interaction();
             slash.guildId = 'test-guild';
+            slash.member = { permissions: { has: name => name === 'ManageGuild' }, roles: { cache: new Map() } };
             slash.options = { getString: key => ({ name: 'Ali', role: 'co', rank: 'Veteran', reason: 'test' })[key], getInteger: () => 5 };
             await require(`./commands/${name}`).execute(slash);
             const [command] = drainCommands('test-slash');
