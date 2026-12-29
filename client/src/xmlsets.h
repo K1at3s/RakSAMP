@@ -69,21 +69,6 @@ struct stSettings
 
 	char szClientVersion[20];
 
-	bool bSpam;
-	bool bFakeKill;
-	bool bLag;
-	bool bJoinFlood;
-	bool bChatFlood;
-	bool bClassFlood;
-
-	unsigned int uiSpamInterval;
-	unsigned int uiFakeKillInterval;
-	unsigned int uiLagInterval;
-	unsigned int uiJoinFloodInterval;
-	unsigned int uiChatFloodInterval;
-	unsigned int uiClassFloodInterval;
-	unsigned int uiBulletFloodInterval;
-
 	unsigned int uiObjectsLogging;
 	unsigned int uiPickupsLogging;
 	unsigned int uiTextLabelsLogging;
@@ -111,15 +96,8 @@ struct stSettings
 	float fNormalModeRot;
 	int iNormalModePosForce;
 
-	bool bPulsator;
-
-	float fHealthBeforePulse;
-	float fArmourBeforePulse;
-
 	float fPlayerHealth;
 	float fPlayerArmour;
-
-	bool bulletFlood;
 
 	float fCurrentPosition[3];
 
@@ -131,8 +109,6 @@ struct stSettings
 	unsigned int uiChallange;
 	
 	struct stCheckpointData CurrentCheckpoint;
-
-	bool AutoGotoCP;
 
 	stTeleport TeleportLocations[MAX_TELEPORT_ITEMS];
 

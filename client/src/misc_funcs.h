@@ -11,12 +11,6 @@ int sampConnect(char *szHostname, int iPort, char *szNickname, char *szPassword,
 void sampDisconnect(int iTimeout);
 void sampRequestClass(int iClass);
 void sampSpawn();
-void sampSpam();
-void sampFakeKill();
-void sampLag();
-void sampJoinFlood();
-void sampChatFlood();
-void sampClassFlood();
 void sendServerCommand(char *szCommand);
 void sendChat(char *szMessage);
 void ProcessChatOutQueue();
@@ -47,8 +41,5 @@ int gen_gpci(char buf[64], unsigned long factor);
 
 void SetStringFromCommandLine(char *szCmdLine, char *szString);
 
-void processPulsator();
-void processBulletFlood();
 
-void showTeleportMenu();
 void useTeleport(int iTeleportID);

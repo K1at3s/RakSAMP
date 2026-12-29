@@ -16,7 +16,6 @@ void SetUpWindow(HINSTANCE hInstance);
 void UiStart(HINSTANCE hInstance);
 void UiLogPush(const char *utf8Line);
 void UiSetStatus(const char *utf8Text);
-void UiRequestTeleport();
 const char *UiWindowTitle();
 
 // Implemented in window.cpp (compiled with the app's /Zp1). No structs cross

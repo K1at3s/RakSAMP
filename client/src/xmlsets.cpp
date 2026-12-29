@@ -140,22 +140,9 @@ int LoadSettings()
                 }
                 CopySettingsArgument(settings.server.szAddr, endpoint.substr(0, colon));
                 settings.server.iPort = port;
-				strcpy(settings.server.szNickname, (char *)serverElement->Attribute("nickname"));
-				strcpy(settings.server.szPassword, (char *)serverElement->Attribute("password"));
+				if(const char *value = serverElement->Attribute("nickname")) CopySettingsArgument(settings.server.szNickname, value);
+				if(const char *value = serverElement->Attribute("password")) CopySettingsArgument(settings.server.szPassword, value);
 			}
-		}
-
-		// get intervals
-		TiXmlElement* intervalsElement = rakSAMPElement->FirstChildElement("intervals");
-		if(intervalsElement)
-		{
-			intervalsElement->QueryIntAttribute("spam", (int *)&settings.uiSpamInterval);
-			intervalsElement->QueryIntAttribute("fakekill", (int *)&settings.uiFakeKillInterval);
-			intervalsElement->QueryIntAttribute("lag", (int *)&settings.uiLagInterval);
-			intervalsElement->QueryIntAttribute("joinflood", (int *)&settings.uiJoinFloodInterval);
-			intervalsElement->QueryIntAttribute("chatflood", (int *)&settings.uiChatFloodInterval);
-			intervalsElement->QueryIntAttribute("classflood", (int *)&settings.uiClassFloodInterval);
-			intervalsElement->QueryIntAttribute("bulletflood", (int *)&settings.uiBulletFloodInterval);
 		}
 
 		// get logging settings

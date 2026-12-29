@@ -133,27 +133,6 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 		PumpBackendHttp();
 		ProcessAutomationRuntime();
 
-		if(settings.bSpam)
-			sampSpam();
-
-		if (settings.bFakeKill)
-			sampFakeKill();
-
-		if (settings.bLag)
-			sampLag();
-
-		if (settings.bJoinFlood)
-			sampJoinFlood();
-
-		if (settings.bChatFlood)
-			sampChatFlood();
-
-		if (settings.bClassFlood)
-			sampClassFlood();
-
-		processPulsator();
-		processBulletFlood();
-
 		if (!iConnectionRequested && RuntimeConnectionReady())
 		{
 			if(!iGettingNewName)
@@ -311,13 +290,6 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 				{
 					if(!bIsSpectating)
 					{
-						if(settings.AutoGotoCP && settings.CurrentCheckpoint.bActive)
-						{
-							settings.fNormalModePos[0] = settings.CurrentCheckpoint.fPosition[0];
-							settings.fNormalModePos[1] = settings.CurrentCheckpoint.fPosition[1];
-							settings.fNormalModePos[2] = settings.CurrentCheckpoint.fPosition[2];
-						}
-
 						onFootUpdateAtNormalPos();
 					}
 					else

@@ -54,8 +54,6 @@ void UiSetStatus(const char *utf8Text) {
 	g_status = utf8Text ? utf8Text : "";
 }
 
-static std::atomic<bool> g_teleportToggle(false);
-void UiRequestTeleport() { g_teleportToggle.store(true); }
 
 static float g_dpiScale = 1.0f;
 static float S(float v) { return v * g_dpiScale; } // layout units are 96 DPI pixels
@@ -753,7 +751,6 @@ static void DrawSettingsWindow() {
 }
 
 static void DrawTeleportWindow() {
-	if(g_teleportToggle.exchange(false)) g_teleportOpen = !g_teleportOpen;
 	if(!g_teleportOpen) return;
 	CenterNext(420, 380);
 	if(ImGui::Begin(L("Işınlanma noktaları###teleports", "Teleports###teleports"), &g_teleportOpen, ImGuiWindowFlags_NoCollapse)) {

@@ -35,11 +35,8 @@ void SendOnFootFullSyncData(ONFOOT_SYNC_DATA *pofSync, int sendDeathNoti, PLAYER
 			pofSync->fQuaternion[2] = playerInfo[followPlayerID].onfootData.fQuaternion[2];
 			pofSync->fQuaternion[3] = playerInfo[followPlayerID].onfootData.fQuaternion[3];
 
-			if(!settings.bPulsator)
-			{
-				pofSync->byteHealth = playerInfo[followPlayerID].onfootData.byteHealth;
-				pofSync->byteArmour = playerInfo[followPlayerID].onfootData.byteArmour;
-			}
+			pofSync->byteHealth = playerInfo[followPlayerID].onfootData.byteHealth;
+			pofSync->byteArmour = playerInfo[followPlayerID].onfootData.byteArmour;
 
 			if(settings.bCurrentWeapon != 0)  pofSync->byteCurrentWeapon = settings.bCurrentWeapon;
 			else pofSync->byteCurrentWeapon = playerInfo[followPlayerID].onfootData.byteCurrentWeapon;
@@ -123,11 +120,8 @@ void SendInCarFullSyncData(INCAR_SYNC_DATA *picSync, int iUseCarPos, PLAYERID fo
 
 			picSync->fCarHealth = playerInfo[followPlayerID].incarData.fCarHealth;
 
-			if(!settings.bPulsator)
-			{
-				picSync->bytePlayerHealth = playerInfo[followPlayerID].incarData.bytePlayerHealth;
-				picSync->bytePlayerArmour = playerInfo[followPlayerID].incarData.bytePlayerArmour;
-			}
+			picSync->bytePlayerHealth = playerInfo[followPlayerID].incarData.bytePlayerHealth;
+			picSync->bytePlayerArmour = playerInfo[followPlayerID].incarData.bytePlayerArmour;
 
 			if(settings.bCurrentWeapon != 0) picSync->byteCurrentWeapon = settings.bCurrentWeapon;
 			else picSync->byteCurrentWeapon = playerInfo[followPlayerID].incarData.byteCurrentWeapon;
