@@ -32,6 +32,8 @@ public:
         wake_.notify_one();
         worker_.join();
     }
+    // Takes effect for the next request; the running one keeps its client.
+    void SetBase(const std::string &base) { std::lock_guard<std::mutex> lock(mutex_); base_ = base; }
     bool Submit(const std::string &method, const std::string &path, const std::string &body,
         Callback callback, const std::string &key = "") {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -64,16 +66,18 @@ private:
     void Run() {
         for(;;) {
             Job job;
+            std::string base;
             { std::unique_lock<std::mutex> lock(mutex_);
               wake_.wait(lock, [this] { return stopping_ || !pending_.empty(); });
               if(stopping_) return;
               job = std::move(pending_.front()); pending_.pop_front();
+              base = base_;
             }
             BackendResponse response;
             try {
                 if(std::chrono::steady_clock::now() - job.queuedAt > std::chrono::seconds(10))
                     throw std::runtime_error("Backend request expired in queue");
-                httplib::Client client(base_);
+                httplib::Client client(base);
                 SetBackendTimeouts(client);
                 auto result = job.method == "GET" ? client.Get(job.path.c_str()) :
                     client.Post(job.path.c_str(), job.body, "application/json");

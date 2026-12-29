@@ -128,6 +128,7 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 	
 	while(1)
 	{
+		UiGamePump();
 		UpdateNetwork(pRakClient);
 		PumpBackendHttp();
 		ProcessAutomationRuntime();

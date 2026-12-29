@@ -2,9 +2,14 @@
 param(
     [Parameter(Mandatory = $true)][ValidateSet('UIF', 'Oasis')][string]$Project,
     [Parameter(Mandatory = $true)][string]$InstallRoot,
-    [string]$Tag = ''
+    [string]$Tag = '',
+    # Restore the newest client/bin/backups executable that differs from the installed one.
+    [switch]$RollbackLatest,
+    # Used by the client's own menu: the client starts this script and then closes.
+    [switch]$WaitForClientExit
 )
 $ErrorActionPreference = 'Stop'
+if ($RollbackLatest -and $Tag) { throw 'Use either -Tag or -RollbackLatest, not both.' }
 
 $repo = if ($Project -eq 'UIF') { 'K1at3s/RakSAMP' } else { 'K1at3s/RakSAMP-Oasis' }
 $expectedRemote = "https://github.com/$repo"
@@ -26,43 +31,64 @@ if ($git -and (Test-Path -LiteralPath (Join-Path $root '.git'))) {
     }
 }
 
+if ($WaitForClientExit) {
+    Write-Output 'Waiting for RakSAMPClient to close (up to 60 seconds)...'
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $deadline -and (Get-Process -Name 'RakSAMPClient' -ErrorAction SilentlyContinue)) { Start-Sleep -Milliseconds 250 }
+}
 $running = @(Get-Process -Name 'RakSAMPClient' -ErrorAction SilentlyContinue)
 if ($running.Count -gt 0) { throw 'Close RakSAMPClient before updating. The updater will not stop it for you.' }
 $gh = Get-Command gh -ErrorAction SilentlyContinue
-if (-not $gh) { throw 'GitHub CLI (gh) is required. Install it and authenticate with gh auth login first.' }
+if (-not $gh -and -not $RollbackLatest) { throw 'GitHub CLI (gh) is required. Install it and authenticate with gh auth login first.' }
 
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $stage = [IO.Path]::GetFullPath((Join-Path $tempRoot ("RakSAMP-update-$([Guid]::NewGuid().ToString('N'))")))
 if (-not $stage.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'Temporary download path is outside the system temp folder.' }
 [IO.Directory]::CreateDirectory($stage) | Out-Null
 try {
-    $downloadArgs = @('release', 'download', '--repo', $repo, '--pattern', 'RakSAMPClient.exe', '--pattern', 'SHA256SUMS.txt', '--dir', $stage)
-    if ($Tag) { $downloadArgs += $Tag }
-    & $gh.Source @downloadArgs
-    if ($LASTEXITCODE -ne 0) { throw "Could not download a release from $repo. Check GitHub access and the selected tag." }
-
     $releaseExe = Join-Path $stage 'RakSAMPClient.exe'
-    $manifestPath = Join-Path $stage 'SHA256SUMS.txt'
-    if (-not (Test-Path -LiteralPath $releaseExe -PathType Leaf) -or -not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
-        throw 'The selected release is missing the client executable or checksum manifest.'
+    if ($RollbackLatest) {
+        $installed = (Get-FileHash -LiteralPath $targetExe -Algorithm SHA256).Hash.ToLowerInvariant()
+        # The name holds the backup time; file times are copied from the original executable.
+        $source = Get-ChildItem -LiteralPath (Join-Path $bin 'backups') -Filter 'RakSAMPClient-*.exe' -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^RakSAMPClient-\d{8}-\d{6}-[a-f0-9]{8}\.exe$' } |
+            Sort-Object Name -Descending |
+            Where-Object { (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -ne $installed } |
+            Select-Object -First 1
+        if (-not $source) { throw 'There is no earlier version in client/bin/backups. Nothing was changed.' }
+        [IO.File]::Copy($source.FullName, $releaseExe, $false)
+        $actualHash = $expectedHash = (Get-FileHash -LiteralPath $releaseExe -Algorithm SHA256).Hash.ToLowerInvariant()
+        if (-not $source.BaseName.EndsWith($expectedHash.Substring(0, 8))) { throw "Backup '$($source.Name)' does not match the hash in its name. Nothing was changed." }
+        $origin = "backup $($source.Name)"
+    } else {
+        $downloadArgs = @('release', 'download', '--repo', $repo, '--pattern', 'RakSAMPClient.exe', '--pattern', 'SHA256SUMS.txt', '--dir', $stage)
+        if ($Tag) { $downloadArgs += $Tag }
+        & $gh.Source @downloadArgs
+        if ($LASTEXITCODE -ne 0) { throw "Could not download a release from $repo. Check GitHub access and the selected tag." }
+
+        $manifestPath = Join-Path $stage 'SHA256SUMS.txt'
+        if (-not (Test-Path -LiteralPath $releaseExe -PathType Leaf) -or -not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
+            throw 'The selected release is missing the client executable or checksum manifest.'
+        }
+        $manifest = [IO.File]::ReadAllText($manifestPath)
+        $matches = [regex]::Matches($manifest, '(?im)^([a-f0-9]{64})\s+\*?RakSAMPClient\.exe\s*$')
+        if ($matches.Count -ne 1) { throw 'SHA256SUMS.txt must contain exactly one RakSAMPClient.exe hash.' }
+        $expectedHash = $matches[0].Groups[1].Value.ToLowerInvariant()
+        $actualHash = (Get-FileHash -LiteralPath $releaseExe -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actualHash -ne $expectedHash) { throw 'Release EXE checksum mismatch. Nothing was installed.' }
+        $origin = if ($Tag) { "release $Tag" } else { 'latest release' }
     }
-    $manifest = [IO.File]::ReadAllText($manifestPath)
-    $matches = [regex]::Matches($manifest, '(?im)^([a-f0-9]{64})\s+\*?RakSAMPClient\.exe\s*$')
-    if ($matches.Count -ne 1) { throw 'SHA256SUMS.txt must contain exactly one RakSAMPClient.exe hash.' }
-    $expectedHash = $matches[0].Groups[1].Value.ToLowerInvariant()
-    $actualHash = (Get-FileHash -LiteralPath $releaseExe -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actualHash -ne $expectedHash) { throw 'Release EXE checksum mismatch. Nothing was installed.' }
 
     $version = (Get-Item -LiteralPath $releaseExe).VersionInfo.FileVersion
     if (-not $version) { $version = 'version metadata unavailable' }
     Write-Output "Project: $Project ($repo)"
-    Write-Output "Release: $(if ($Tag) { $Tag } else { 'latest' })"
+    Write-Output "Source: $origin"
     Write-Output "Client: $version"
     Write-Output "SHA-256: $actualHash"
     Write-Output "Install target: $targetExe"
     Write-Output 'Only RakSAMPClient.exe will be replaced. XML and runtime data will be left in place.'
 
-    if ($PSCmdlet.ShouldProcess($targetExe, "Install verified $Project client")) {
+    if ($PSCmdlet.ShouldProcess($targetExe, "Install verified $Project client from $origin")) {
         $backupDir = Join-Path $bin 'backups'
         [IO.Directory]::CreateDirectory($backupDir) | Out-Null
         $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -96,7 +122,7 @@ try {
             if ($swapBackup -and (Test-Path -LiteralPath $swapBackup)) { [IO.File]::Delete($swapBackup) }
         }
         Write-Output "Update complete. Previous executable backup: $backupExe"
-        Write-Output 'To roll back, close the client and copy that backup over client/bin/RakSAMPClient.exe.'
+        Write-Output 'To go back, close the client and run this script again with -RollbackLatest.'
     }
 } finally {
     foreach ($name in @('RakSAMPClient.exe', 'SHA256SUMS.txt')) {

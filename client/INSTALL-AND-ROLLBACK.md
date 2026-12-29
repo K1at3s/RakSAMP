@@ -30,7 +30,15 @@ Script seçilen projenin son release'inden EXE ve SHA-256 dosyasını indirir. S
 
 ### Önceki sürüme dönme
 
-İstemciyi kapatın; 2. adımda sakladığınız `RakSAMPClient.exe` yedeğini geri kopyalayın. Güncellemeden sonra XML'i ayrıca değiştirdiyseniz, kendi XML yedeğinizi de geri yükleyin. Backend'i ayrıca güncellediyseniz istemci EXE'sini geri almak backend'i geri almaz; bu projedeki önceki backend commit/release'ini de ayrıca dağıtın. Eski ve yeni UIF/Oasis dosyalarını birbirine karıştırmayın.
+Güncelleme script'iyle kurduysanız en kolay yol budur (`gh` gerekmez):
+
+```powershell
+./Update-RakSAMPClient.ps1 -Project UIF -InstallRoot 'C:\path\to\RakSAMP' -RollbackLatest
+```
+
+`client/bin/backups` içindeki, kurulu olandan farklı en yeni EXE'yi geri yükler; onay ister ve mevcut EXE'yi de yedekler. İstemci penceresindeki **Araçlar → Önceki sürüme dön** aynı script'i açar; bunun için `Update-RakSAMPClient.ps1` dosyası `client` klasöründe olmalıdır.
+
+Elle dönmek için: İstemciyi kapatın; 2. adımda sakladığınız `RakSAMPClient.exe` yedeğini geri kopyalayın. Güncellemeden sonra XML'i ayrıca değiştirdiyseniz, kendi XML yedeğinizi de geri yükleyin. Backend'i ayrıca güncellediyseniz istemci EXE'sini geri almak backend'i geri almaz; bu projedeki önceki backend commit/release'ini de ayrıca dağıtın. Eski ve yeni UIF/Oasis dosyalarını birbirine karıştırmayın.
 
 Tanılama ZIP'i hazırlamak için araç dosyasını kaynak deponuzun `client/tests` klasöründen çalıştırın. Release asset'inden indirdiyseniz depo kökünü belirtin: `./Create-DiagnosticReport.ps1 -Project UIF -ClientRoot 'C:\path\to\RakSAMP'` (Oasis için proje kökü ve `-Project Oasis` kullanın). ZIP içindeki `diagnostics.txt` dosyasını paylaşmadan önce inceleyin.
 
@@ -57,8 +65,14 @@ It downloads the EXE and SHA-256 manifest from the selected project's latest rel
 
 ### Roll back
 
-Close the client and restore the saved `RakSAMPClient.exe`. If you changed the XML during the update, restore your own XML backup too. Rolling back the EXE does not roll back a separately updated backend; restore that project's previous backend commit/release separately. Keep UIF and Oasis files separate.
+If you installed with the updater, this is the easiest way (`gh` is not needed):
 
-After using the updater, the previous EXE is in `client/bin/backups`; close the client and copy that file over `client/bin/RakSAMPClient.exe` to roll back.
+```powershell
+./Update-RakSAMPClient.ps1 -Project UIF -InstallRoot 'C:\path\to\RakSAMP' -RollbackLatest
+```
+
+It restores the newest EXE in `client/bin/backups` that differs from the installed one, asks for confirmation, and backs up the current EXE too. **Tools → Roll back update** in the client window opens the same script; it needs `Update-RakSAMPClient.ps1` in the `client` folder.
+
+To roll back by hand: Close the client and restore the saved `RakSAMPClient.exe`. If you changed the XML during the update, restore your own XML backup too. Rolling back the EXE does not roll back a separately updated backend; restore that project's previous backend commit/release separately. Keep UIF and Oasis files separate.
 
 To create a diagnostic ZIP, run the tool from your source repository's `client/tests` folder. If you downloaded the standalone release asset, provide the repository root with `-ClientRoot 'C:\path\to\RakSAMP'` (use the Oasis root and `-Project Oasis` for Oasis). Review `diagnostics.txt` before sharing.

@@ -5,9 +5,17 @@
 #include "main.h"
 #include "SettingsArguments.h"
 #include "RuntimeOptions.h"
+#include "BackendApi.h"
 
 struct stSettings settings;
 TiXmlDocument xmlSettings;
+
+// Settings are owned by the game thread; the UI thread reads them under this lock.
+std::recursive_mutex &SettingsMutex()
+{
+	static std::recursive_mutex mutex;
+	return mutex;
+}
 
 int LoadSettings()
 {
@@ -264,10 +272,84 @@ int UnLoadSettings()
 	return 1;
 }
 
+bool ApplyClientSettings(const char *nick, const char *host, int port, const char *backend, std::string &error)
+{
+	std::string base = backend ? backend : "";
+	while(base.size() > 8 && base.back() == '/') base.pop_back();
+	const size_t nickLen = nick ? strlen(nick) : 0;
+	if(nickLen < 3 || nickLen >= sizeof(settings.server.szNickname) || strpbrk(nick, " \t\"<>&"))
+		error = "nick (3-19 characters, no spaces)";
+	else if(!host || !host[0] || strlen(host) >= sizeof(settings.server.szAddr) || strpbrk(host, " \t:/\"<>&"))
+		error = "server address";
+	else if(port < 1 || port > 65535)
+		error = "port (1-65535)";
+	else if(!ValidBackendUrl(base))
+		error = "backend URL (http://host:port)";
+	else
+		error.clear();
+	if(!error.empty()) return false;
+
+	std::lock_guard<std::recursive_mutex> lock(SettingsMutex());
+	strcpy_s(settings.server.szNickname, sizeof(settings.server.szNickname), nick);
+	strcpy_s(settings.server.szAddr, sizeof(settings.server.szAddr), host);
+	settings.server.iPort = port;
+	if(base != ClientOptions().backendUrl) SetBackendBase(base);
+	return true;
+}
+
+// Writes the editable fields back into the existing XML; everything else in the file is kept.
+bool SaveSettings()
+{
+	static const char *file = "RakSAMPClient.xml", *temp = "RakSAMPClient.xml.tmp";
+	std::lock_guard<std::recursive_mutex> lock(SettingsMutex());
+	TiXmlDocument doc;
+	if(!doc.LoadFile(file)) return false;
+	TiXmlElement *root = doc.FirstChildElement("RakSAMPClient");
+	TiXmlElement *server = root ? root->FirstChildElement("server") : NULL;
+	if(!server || !server->GetText()) return false;
+
+	// Values given on the command line belong to this process, not to the shared file.
+	stServer cli;
+	memset(&cli, 0, sizeof(cli));
+	ApplyServerArguments(GetCommandLineA(), cli);
+
+	const std::string endpoint(server->GetText());
+	const size_t colon = endpoint.rfind(':');
+	std::string host = endpoint.substr(0, colon);
+	std::string port = colon == std::string::npos ? "7777" : endpoint.substr(colon + 1);
+	if(!cli.szAddr[0] || strcmp(cli.szAddr, settings.server.szAddr)) host = settings.server.szAddr;
+	if(!cli.iPort || cli.iPort != settings.server.iPort) port = std::to_string(settings.server.iPort);
+	for(TiXmlNode *node = server->FirstChild(); node; node = node->NextSibling())
+		if(node->ToText()) { node->SetValue((host + ":" + port).c_str()); break; }
+	if(!cli.szNickname[0] || strcmp(cli.szNickname, settings.server.szNickname))
+		server->SetAttribute("nickname", settings.server.szNickname);
+	root->SetAttribute("print_timestamps", settings.iPrintTimestamps ? 1 : 0);
+	TiXmlElement *automation = root->FirstChildElement("automation");
+	if(!automation)
+	{
+		TiXmlNode *added = root->InsertAfterChild(server, TiXmlElement("automation"));
+		automation = added ? added->ToElement() : NULL;
+	}
+	if(!automation) return false;
+	automation->SetAttribute("backend_url", ClientOptions().backendUrl.c_str());
+
+	// Replace the file only after the new copy has been written and parsed back.
+	TiXmlDocument check;
+	if(!doc.SaveFile(temp) || !check.LoadFile(temp) || !check.FirstChildElement("RakSAMPClient") ||
+	   !MoveFileExA(temp, file, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+	{
+		DeleteFileA(temp);
+		return false;
+	}
+	return true;
+}
+
 int ReloadSettings()
 {
+	std::lock_guard<std::recursive_mutex> lock(SettingsMutex());
 	if(UnLoadSettings() && LoadSettings())
 	{
+		SetBackendBase(ClientOptions().backendUrl);
 		Log("Settings reloaded");
 		return 1;
 	}

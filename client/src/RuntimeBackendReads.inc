@@ -28,7 +28,7 @@ static bool RuntimeWaitForRead(const QueuedOperation &item, const std::string &p
         s_backendOperationPending = false;
         if(item.generation != s_automationGeneration || item.group != g_myGroupName || !RuntimeActorValid(item)) return;
         bool valid = response && response->status == 200;
-        try { if(valid) json::parse(response->body); } catch(...) { valid = false; }
+        try { if(valid) (void)json::parse(response->body); } catch(...) { valid = false; }
         if(!valid || !s_operations.Push(item, ClientOptions().operationQueueLimit)) failed();
     })) {
         s_backendOperationPending = false;

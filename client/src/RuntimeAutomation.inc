@@ -178,7 +178,8 @@ void ProcessAutomationRuntime() {
         s_operationActor = item.actor; s_operationAt = ClientTick();
         if(PrepareRuntimeBackendRead(item)) return;
         s_dispatchingOperation = true;
-        if(item.action) item.action(); else HandleGroupCommand(item.command.c_str(), item.sender);
+        try { if(item.action) item.action(); else HandleGroupCommand(item.command.c_str(), item.sender); }
+        catch(const std::exception &error) { Log("[OPERATION] Failed: %s", error.what()); }
         s_dispatchingOperation = false;
         return;
     }

@@ -13,6 +13,12 @@
 #include <cassert>
 extern bool g_loginPending;
 extern unsigned long g_loginPendingUntil;
+// Headless harness: the ImGui front-end is not linked, so the UI entry points
+// that main.cpp/window.cpp reference are stubbed out here.
+void UiLogPush(const char *) {}
+void UiSetStatus(const char *) {}
+void UiRequestTeleport() {}
+void UiStart(HINSTANCE) {}
 void ClientMessage(RPCParameters *);
 void ScrAddGangZone(RPCParameters *);
 void ScrDialogBox(RPCParameters *);
@@ -42,7 +48,103 @@ static bool Contains(const std::vector<std::string> &values, const std::string &
     for(const auto &value : values) if(prefix ? value.compare(0, wanted.size(), wanted) == 0 : value == wanted) return true;
     return false;
 }
+void PollCommands();
+// Checks the backend JSON views and the get_status/set_settings command-poll
+// handlers end to end (QueueBackend is replayed, no socket is opened).
+static int BackendApiCheck() {
+    ClientReplay() = ReplayState(); ClientReplay().enabled = true;
+    pRakClient = RakNetworkFactory::GetRakClientInterface();
+    InvalidateBackendResponses(); ResetAutomationSession(); ResetChatOutQueue();
+    iAreWeConnected = iGameInited = iSpawned = 1; g_myPlayerID = 1;
+    strcpy_s(g_szNickName, sizeof(g_szNickName), "ReplayBot");
+    playerInfo[1].iIsConnected = 1; strcpy_s(playerInfo[1].szPlayerName, sizeof(playerInfo[1].szPlayerName), "ReplayBot");
+    g_myGroupName = "TestGroup"; g_isEngineActive = true; g_sessionToken = "replay-token"; g_myHWID = "replay-hwid";
+
+    const nlohmann::json status = nlohmann::json::parse(GetAutoStatusJson());
+    assert(status.at("hwid") == "replay-hwid");
+    assert(status.contains("automation") && status.contains("backend"));
+    const nlohmann::json config = nlohmann::json::parse(GetSettingsJson());
+    assert(config.contains("port") && config.contains("server") && config.contains("backendUrl"));
+    assert(nlohmann::json::parse(GetLogsJson(5)).is_array());
+    std::string error;
+    assert(ApplyClientSettings("ReplayBot", "127.0.0.1", 7000, ClientOptions().backendUrl.c_str(), error));
+    assert(UpdateSettingsFromJson("{\"port\":7777}"));
+    assert(!UpdateSettingsFromJson("{not json"));
+    assert(!UpdateSettingsFromJson("{\"port\":70000}"));
+    assert(!UpdateSettingsFromJson("{\"backendUrl\":\"http://192.0.2.1:3001\"}")); // only editable on the client's own machine
+    assert(nlohmann::json::parse(GetSettingsJson()).at("port") == 7777);
+
+    ClientReplay().responses["POST /api/command/status"] = {200, "{\"success\":true}"};
+    ClientReplay().responses["GET /api/command/poll?hwid=replay-hwid"] = {200,
+        "{\"commands\":[{\"type\":\"get_status\",\"requesterId\":\"r-status\",\"expiresAt\":0},"
+        "{\"type\":\"set_settings\",\"requesterId\":\"r-set\",\"json\":\"{\\\"port\\\":7778}\",\"expiresAt\":0}]}"};
+    PollCommands();
+    for(int i = 0; i < 3; ++i) { PumpBackendHttp(); ProcessAutomationRuntime(); }
+    PumpBackendHttp();
+
+    bool sawStatus = false, sawSet = false;
+    for(const std::string &request : ClientReplay().http) {
+        if(request.compare(0, 24, "POST /api/command/status") != 0) continue;
+        const nlohmann::json body = nlohmann::json::parse(request.substr(request.find('\n') + 1));
+        if(body.value("status", "") != "ok") continue;
+        if(body.value("requesterId", "") == "r-status") sawStatus = true;
+        if(body.value("requesterId", "") == "r-set") sawSet = true;
+    }
+    if(!sawStatus || !sawSet) {
+        for(const auto &request : ClientReplay().http) std::cerr << "http: " << request << std::endl;
+        for(const auto &line : ClientReplay().logs) std::cerr << "log: " << line << std::endl;
+    }
+    assert(sawStatus && sawSet);
+    assert(nlohmann::json::parse(GetSettingsJson()).at("port") == 7778);
+
+    RakNetworkFactory::DestroyRakClientInterface(pRakClient); pRakClient = NULL;
+    std::cout << "Backend API check: OK\n";
+    return 0;
+}
+// The settings editor must change the shown fields only, and must keep the rest of the XML.
+static int SettingsCheck() {
+    ClientReplay() = ReplayState(); ClientReplay().enabled = true;
+    char temp[MAX_PATH], previous[MAX_PATH];
+    GetCurrentDirectoryA(MAX_PATH, previous); GetTempPathA(MAX_PATH, temp);
+    const std::string dir = std::string(temp) + "raksamp-settings-" + std::to_string(GetCurrentProcessId());
+    CreateDirectoryA(dir.c_str(), NULL); SetCurrentDirectoryA(dir.c_str());
+    std::ofstream("RakSAMPClient.xml") << "<RakSAMPClient console=\"0\" clientversion=\"0.3.7\" followplayer=\"\" print_timestamps=\"0\">\n"
+        "  <!-- keep me -->\n  <server nickname=\"OldNick\" password=\"pw\">127.0.0.1:7777</server>\n"
+        "  <automation backend_url=\"http://127.0.0.1:3001\" poll_interval_ms=\"2500\"/>\n"
+        "  <teleports><teleport name=\"A\">1.0 2.0 3.0</teleport></teleports>\n</RakSAMPClient>\n";
+    assert(ReloadSettings());
+    std::string error;
+    assert(!ApplyClientSettings("ab", "127.0.0.1", 7777, "http://127.0.0.1:3001", error) && !error.empty());
+    assert(!ApplyClientSettings("NewNick", "bad host", 7777, "http://127.0.0.1:3001", error));
+    assert(!ApplyClientSettings("NewNick", "127.0.0.1", 0, "http://127.0.0.1:3001", error));
+    assert(!ApplyClientSettings("NewNick", "127.0.0.1", 7777, "ftp://x", error));
+    assert(!strcmp(settings.server.szNickname, "OldNick"));
+    assert(ApplyClientSettings("NewNick", "example.test", 7788, "http://127.0.0.1:3005/", error));
+    settings.iPrintTimestamps = 1;
+    assert(SaveSettings());
+    assert(ReloadSettings());
+    assert(!strcmp(settings.server.szNickname, "NewNick") && !strcmp(settings.server.szAddr, "example.test") && settings.server.iPort == 7788);
+    assert(!strcmp(settings.server.szPassword, "pw") && settings.iPrintTimestamps == 1);
+    assert(ClientOptions().backendUrl == "http://127.0.0.1:3005" && ClientOptions().pollIntervalMs == 2500);
+    std::ifstream saved("RakSAMPClient.xml"); std::stringstream text; text << saved.rdbuf(); saved.close();
+    assert(text.str().find("keep me") != std::string::npos && text.str().find("teleport name=\"A\"") != std::string::npos);
+    assert(GetFileAttributesA("RakSAMPClient.xml.tmp") == INVALID_FILE_ATTRIBUTES);
+
+    // UI requests are executed by the main loop, in order.
+    UiApplySettings("PumpNick", "example.test", 7788, "http://127.0.0.1:3005");
+    assert(!strcmp(settings.server.szNickname, "NewNick"));
+    UiGamePump();
+    assert(!strcmp(settings.server.szNickname, "PumpNick"));
+    char info[512]; UiAutomationInfo(info, sizeof(info));
+    assert(strstr(info, "operation=") && strstr(info, "backend="));
+
+    DeleteFileA("RakSAMPClient.xml"); SetCurrentDirectoryA(previous); RemoveDirectoryA(dir.c_str());
+    std::cout << "Settings check: OK\n";
+    return 0;
+}
 int main(int argc, char **argv) {
+    if(argc > 1 && std::string(argv[1]) == "--settings") return SettingsCheck();
+    if(argc > 1 && std::string(argv[1]) == "--backend-api") return BackendApiCheck();
     ClientReplay().enabled = true;
     pRakClient = RakNetworkFactory::GetRakClientInterface();
     std::ifstream file(argc > 1 ? argv[1] : "client/tests/fixtures/runtime_scenarios.json");

@@ -23,6 +23,10 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "Replay failed: $fixture" }
         }
     }
+    foreach ($check in @('--backend-api', '--settings')) {
+        & (Join-Path $root 'client/tests/obj/runtime-replay/RuntimeReplayTests.exe') $check
+        if ($LASTEXITCODE -ne 0) { throw "Check failed: $check" }
+    }
     if ($StressSeconds -gt 0) {
         & (Join-Path $root 'client/tests/obj/stress/RuntimeStressTests.exe') $StressSeconds
         if ($LASTEXITCODE -ne 0) { throw 'Runtime stress test failed' }

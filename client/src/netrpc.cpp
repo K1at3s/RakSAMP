@@ -6795,8 +6795,8 @@ LRESULT CALLBACK SAMPDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
 					GetWindowText(hwndEditBox, szResponse, 257);
 					// LOGIN DIALOG: kullanici Login'e basti — ne gonderildigini logla
-					Log("[DIALOG-SUBMIT] Button1, dialog=%d style=%d, input='%s' (len=%d)",
-						sampDialog.wDialogID, sampDialog.bDialogStyle, szResponse, (int)strlen(szResponse));
+					Log("[DIALOG-SUBMIT] Button1, dialog=%d style=%d (len=%d)", // never the input: it can be a password
+						sampDialog.wDialogID, sampDialog.bDialogStyle, (int)strlen(szResponse));
 					if(strstr(sampDialog.szTitle, "Login") || strstr(sampDialog.szTitle, "Giris"))
 					{
 						// Login submit: GTA client ile BIREBIR AYNI format (BYTE uzunluk,

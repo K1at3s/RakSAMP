@@ -140,6 +140,11 @@ struct stSettings
 };
 extern struct stSettings settings;
 
+#include <mutex>
+#include <string>
+std::recursive_mutex &SettingsMutex();
+bool ApplyClientSettings(const char *nick, const char *host, int port, const char *backend, std::string &error);
+bool SaveSettings();
 int LoadSettings();
 int UnLoadSettings();
 int ReloadSettings();

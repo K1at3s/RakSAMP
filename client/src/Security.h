@@ -199,4 +199,8 @@ void ResetChatOutQueue();
 bool RuntimeConnectionReady();
 bool ProcessLoginGate(unsigned long now);
 bool QueueAutomationAction(const std::string &key, const std::function<void()> &action);
+std::string GetAutoStatusJson();       // GET /api/auto-status
+std::string GetLogsJson(int limit = 50); // GET /api/logs
+std::string GetSettingsJson();          // GET /api/settings
+bool UpdateSettingsFromJson(const std::string &json); // POST /api/settings
 #endif

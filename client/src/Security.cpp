@@ -3,6 +3,9 @@
 #include <intrin.h>
 #include <iostream>
 #include <sstream>
+#include <fstream>
+#include <deque>
+#include "window.h"
 #include <string.h>
 
 #include "httplib.h"
@@ -18,12 +21,18 @@
 // misc_funcs.cpp icerisinde tanimli (main.h bagimliligini onlemek icin local decl)
 void sendChat(char *szMessage);
 void Log(char *fmt, ...);
+bool ApplyClientSettings(const char *nick, const char *host, int port, const char *backend, std::string &error); // xmlsets.cpp
 
 using json = nlohmann::json;
 
 // VDS Backend taban adresi (main.cpp handshake ile ayni kalmali)
 static const std::string &g_backendBase = ClientOptions().backendUrl;
 static BackendHttpQueue &BackendQueue() { static BackendHttpQueue queue(g_backendBase); return queue; }
+// Called on the game thread. The next request goes to the new address.
+void SetBackendBase(const std::string &base) {
+    ClientOptions().backendUrl = base;
+    if(!ClientReplay().enabled) BackendQueue().SetBase(base);
+}
 void PumpBackendHttp() {
     if(ClientReplay().enabled) {
         auto pending = std::move(ClientReplay().completions); ClientReplay().completions.clear();
@@ -710,6 +719,15 @@ static void ExecuteDiscordCommand(const json &c) {
                     std::string hwid2 = c.value("hwid", "");
                     std::cout << "­sæÑ [COMMAND] Discord'dan /grank list istendi (req=" << requesterId.substr(0,6) << ")\n";
                     StartGrankList(requesterId.c_str(), guildId.c_str(), hwid2.c_str());
+                } else if (type == "get_status") {
+                    SendDiscordCommandStatus(requesterId.c_str(), "ok", GetAutoStatusJson().c_str());
+                } else if (type == "get_logs") {
+                    SendDiscordCommandStatus(requesterId.c_str(), "ok", GetLogsJson(50).c_str());
+                } else if (type == "get_settings") {
+                    SendDiscordCommandStatus(requesterId.c_str(), "ok", GetSettingsJson().c_str());
+                } else if (type == "set_settings") {
+                    const bool applied = c.contains("json") && c["json"].is_string() && UpdateSettingsFromJson(c["json"].get<std::string>());
+                    SendDiscordCommandStatus(requesterId.c_str(), applied ? "ok" : "failed", applied ? "settings applied" : "invalid settings");
                 } else if (!cmd.empty()) {
                     std::cout << "­sÄ« [COMMAND] Discord'dan komut geldi: " << RedactLogSecrets(cmd) << "\n";
                     RunCommand((char *)cmd.c_str(), 1);
@@ -798,3 +816,74 @@ void SendKillList(const char *redBox, const char *blueBox, const char *redName, 
 
 #include "BackendRuntime.inc"
 static void ClearBackendSnapshots() { s_backendReads.clear(); }
+
+// --- Backend API views: JSON snapshots served to the backend command poll ---
+std::string GetAutoStatusJson() {
+    json j;
+    j["hwid"] = g_myHWID;
+    j["nickname"] = GameChatToUtf8(g_szNickName ? g_szNickName : "");
+    j["automation"] = DescribeAutomation();
+    j["backend"] = DescribeBackend();
+    return j.dump();
+}
+
+std::string GetLogsJson(int limit) {
+    if(limit <= 0) limit = 50;
+    if(limit > 500) limit = 500;
+    SYSTEMTIME day; GetLocalTime(&day);
+    char file[64];
+    sprintf_s(file, sizeof(file), "logs/RakSAMPClient-%04d-%02d-%02d.log", day.wYear, day.wMonth, day.wDay);
+    std::ifstream in(file, std::ios::binary);
+    std::deque<std::string> tail;
+    std::string line;
+    while(std::getline(in, line)) {
+        if(!line.empty() && line.back() == '\r') line.pop_back();
+        tail.push_back(line);
+        if((int)tail.size() > limit) tail.pop_front();
+    }
+    json j = json::array();
+    for(std::deque<std::string>::const_iterator it = tail.begin(); it != tail.end(); ++it) j.push_back(*it);
+    return j.dump(-1, ' ', false, json::error_handler_t::replace); // a log line may hold raw game bytes
+}
+
+std::string GetSettingsJson() {
+    char nick[20] = {}, host[256] = {}, backend[256] = {};
+    int port = 0;
+    UiGetSettings(nick, sizeof(nick), host, sizeof(host), &port, backend, sizeof(backend));
+    json j;
+    j["nickname"] = GameChatToUtf8(nick);
+    j["server"] = host;
+    j["port"] = port;
+    j["backendUrl"] = backend;
+    return j.dump();
+}
+
+// Runs on the game thread. The backend address can only be changed on this machine.
+bool UpdateSettingsFromJson(const std::string &jsonStr) {
+    try {
+        const json j = json::parse(jsonStr);
+        if(!j.is_object() || j.contains("backendUrl")) { Log("[BACKEND] Uzaktan ayar reddedildi."); return false; }
+        char nick[20] = {}, host[256] = {}, backend[256] = {};
+        int port = 0;
+        UiGetSettings(nick, sizeof(nick), host, sizeof(host), &port, backend, sizeof(backend));
+        if(j.contains("nickname") && j["nickname"].is_string())
+            {
+            const std::string value = j["nickname"].get<std::string>();
+            if(value.size() >= sizeof(nick)) return false;
+            strcpy_s(nick, sizeof(nick), value.c_str());
+        }
+        if(j.contains("server") && j["server"].is_string())
+            strncpy_s(host, sizeof(host), j["server"].get<std::string>().c_str(), _TRUNCATE);
+        if(j.contains("port") && j["port"].is_number_integer()) port = j["port"].get<int>();
+        std::string error;
+        if(!ApplyClientSettings(nick, host, port, backend, error)) {
+            Log("[BACKEND] Uzaktan ayar gecersiz: %s", error.c_str());
+            return false;
+        }
+        Log("[BACKEND] Ayarlar uzaktan uygulandi; yeniden baglaninca gecerli olur.");
+        return true;
+    } catch(...) {
+        Log("[BACKEND] Ayarlar guncelleme hatasi.");
+        return false;
+    }
+}

@@ -45,6 +45,10 @@ client/bin/player_cache.txt
 client/bin/group_colors.txt
 client/bin/bot_lang.txt
 client/bin/RakSAMPClient.log
+client/bin/RakSAMPClient.ui.ini
+client/bin/RakSAMPClient.xml.tmp
+client/bin/logs/
+client/bin/backups/
 client/bin/TextDraws.log
 client/bin/stdout.txt
 client/bin/stderr.txt

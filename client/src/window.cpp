@@ -5,14 +5,23 @@
 	ui_imgui.cpp (compiled with default struct alignment because it touches D3D11).
 	This file is compiled with the project's /Zp1, so the two translation units
 	only exchange plain functions and primitives.
+
+	Threading: the window has its own thread, the bot runs on the main thread.
+	The UI never touches bot state directly. It posts actions that the main loop
+	runs (UiGamePump) and reads the snapshot the main loop publishes.
 */
 
 #include "main.h"
 #include "BackendApi.h"
 #include <shellapi.h>
+#include <atomic>
+#include <deque>
+#include <functional>
+#include <memory>
 
 std::string DescribeAutomation();
 void RuntimeCancelAutomation();
+extern bool g_langTurkish;
 
 HWND hwnd = NULL, texthwnd = NULL, loghwnd = NULL, inputhwnd = NULL;
 HINSTANCE g_hInst = NULL;
@@ -20,6 +29,63 @@ HINSTANCE g_hInst = NULL;
 static const COLORREF kText   = RGB(220, 225, 232);
 static const COLORREF kPanel2 = RGB(36, 41, 48);
 
+// ---------------------------------------------------------------------------
+// UI thread -> game thread
+// ---------------------------------------------------------------------------
+static std::mutex s_actionMutex;
+static std::deque<std::function<void()>> s_actions;
+
+static bool PostUiAction(const std::function<void()> &action) {
+	std::lock_guard<std::mutex> lock(s_actionMutex);
+	if(s_actions.size() >= 64) return false;
+	s_actions.push_back(action);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Game thread -> UI thread
+// ---------------------------------------------------------------------------
+static std::mutex s_snapshotMutex;
+static std::string s_snapshotInfo;
+static int s_snapshotState = 0;
+
+static void PublishUiSnapshot() {
+	static DWORD last = 0;
+	const DWORD now = GetTickCount();
+	if(last && now - last < 250) return;
+	last = now;
+	const std::string a = DescribeAutomation();
+	const std::string b = DescribeBackend();
+	int state = 0;
+	if(a.find("operation=idle") == std::string::npos) state = 1;
+	if(a.find("waiting=none") == std::string::npos) state = 2;
+	if(b.find("backend=unavailable") != std::string::npos) state = 3;
+	std::lock_guard<std::mutex> lock(s_snapshotMutex);
+	s_snapshotInfo = std::string("nick=") + (g_szNickName[0] ? g_szNickName : settings.server.szNickname) + " " + a + " | " + b;
+	s_snapshotState = state;
+}
+
+void UiGamePump() {
+	std::deque<std::function<void()>> ready;
+	{ std::lock_guard<std::mutex> lock(s_actionMutex); ready.swap(s_actions); }
+	for(const auto &action : ready) {
+		try { action(); }
+		catch(const std::exception &error) { Log("[UI] Action failed: %s", error.what()); }
+		catch(...) { Log("[UI] Action failed."); }
+	}
+	PublishUiSnapshot();
+}
+
+int UiAutomationInfo(char *out, int cap) {
+	if(!out || cap <= 0) return 0;
+	std::lock_guard<std::mutex> lock(s_snapshotMutex);
+	strncpy_s(out, cap, s_snapshotInfo.c_str(), _TRUNCATE);
+	return s_snapshotState;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
 static COLORREF ReadableOnDark(COLORREF c) {
 	int r = GetRValue(c), g = GetGValue(c), b = GetBValue(c);
 	// ponytail: simple luminance floor; keeps hue but prevents invisible dark text on dark bg.
@@ -42,16 +108,20 @@ static std::string ExeDir() {
 	std::string p = buf; size_t s = p.find_last_of("\\/"); return s == std::string::npos ? std::string(".") : p.substr(0, s);
 }
 
-static void RunToolScript(const char *scriptRel, const char *args) {
-	std::string root = ExeDir() + "\\.."; // client/
-	std::string script = root + "\\" + scriptRel;
-	std::string cmd = std::string("-NoProfile -ExecutionPolicy Bypass -File \"") + script + "\" " + (args ? args : "");
-	ShellExecuteA(NULL, "open", "powershell.exe", cmd.c_str(), root.c_str(), SW_SHOWNORMAL);
+// Runs <install root>/client/<script>. The console stays open so the result can be read.
+static bool RunToolScript(const char *scriptRel, const char *args) {
+	const std::string root = ExeDir() + "\\.."; // client/
+	const std::string script = root + "\\" + scriptRel;
+	if(GetFileAttributesA(script.c_str()) == INVALID_FILE_ATTRIBUTES) return false;
+	const std::string cmd = std::string("-NoProfile -NoExit -ExecutionPolicy Bypass -File \"") + script + "\" " + (args ? args : "");
+	return (INT_PTR)ShellExecuteA(NULL, "open", "powershell.exe", cmd.c_str(), root.c_str(), SW_SHOWNORMAL) > 32;
 }
 
 const char *UiWindowTitle() {
 	return "RakSAMP " RAKSAMP_VERSION;
 }
+
+bool UiTurkish() { return g_langTurkish; }
 
 void SetUpWindow(HINSTANCE hInstance) {
 	g_hInst = hInstance;
@@ -62,6 +132,7 @@ bool UiLogStyle(const char *line, unsigned *fgRGB, unsigned *bgRGB, bool *hasBg)
 	COLORREF textColor = kText;
 	COLORREF bkColor = kPanel2;
 	bool customBk = false;
+	std::lock_guard<std::recursive_mutex> lock(SettingsMutex());
 
 	if(!strncmp(line, "[CHAT] ", 7))
 		textColor = ReadableOnDark(RGB(settings.bChatColorRed, settings.bChatColorGreen, settings.bChatColorBlue));
@@ -71,7 +142,7 @@ bool UiLogStyle(const char *line, unsigned *fgRGB, unsigned *bgRGB, bool *hasBg)
 		textColor = ReadableOnDark(RGB(settings.bCPAlertRed, settings.bCPAlertGreen, settings.bCPAlertBlue));
 	if(strstr(line, "[BACKEND]") || strstr(line, "backend HTTP error") || strstr(line, "backend unavailable"))
 		textColor = RGB(255, 120, 120);
-	if(strstr(line, "flood") || strstr(line, "Flood") || strstr(line, "rate") || strstr(line, "Rate limit") || strstr(line, "RATE_LIMIT"))
+	if(strstr(line, "flood") || strstr(line, "Flood") || strstr(line, "rate limit") || strstr(line, "Rate limit") || strstr(line, "RATE_LIMIT"))
 		textColor = RGB(255, 200, 90);
 
 	if(settings.iFind) {
@@ -98,6 +169,7 @@ bool UiLogStyle(const char *line, unsigned *fgRGB, unsigned *bgRGB, bool *hasBg)
 }
 
 int UiTeleportCount() {
+	std::lock_guard<std::recursive_mutex> lock(SettingsMutex());
 	int n = 0;
 	for(int i = 0; i < MAX_TELEPORT_ITEMS; i++)
 		if(settings.TeleportLocations[i].bCreated) n++;
@@ -105,6 +177,7 @@ int UiTeleportCount() {
 }
 
 bool UiTeleportName(int index, char *out, int cap, int *settingsId) {
+	std::lock_guard<std::recursive_mutex> lock(SettingsMutex());
 	int n = 0;
 	for(int i = 0; i < MAX_TELEPORT_ITEMS; i++) {
 		if(!settings.TeleportLocations[i].bCreated) continue;
@@ -116,26 +189,35 @@ bool UiTeleportName(int index, char *out, int cap, int *settingsId) {
 	return false;
 }
 
-int UiAutomationInfo(char *out, int cap) {
-	if(!out || cap <= 0) return 0;
-	std::string a = DescribeAutomation();
-	std::string b = DescribeBackend();
-	std::string s = a + " | " + b;
-	strncpy_s(out, cap, s.c_str(), _TRUNCATE);
-	int state = 0;
-	if(a.find("operation=idle") == std::string::npos) state = 1;
-	if(a.find("waiting=") != std::string::npos && a.find("waiting=none") == std::string::npos) state = 2;
-	if(b.find("backend=down") != std::string::npos || b.find("backend=paused") != std::string::npos) state = 3;
-	return state;
-}
-void UiCancelAutomation() { RuntimeCancelAutomation(); Log("[UI] Otomasyon iptal edildi."); }
-
 bool UiGetTimestamps() { return settings.iPrintTimestamps != 0; }
 void UiToggleTimestamps() { settings.iPrintTimestamps = settings.iPrintTimestamps ? 0 : 1; }
 
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
+void UiRunCommand(const char *command) {
+	const std::string text = command ? command : "";
+	if(text.empty()) return;
+	auto run = [text]() {
+		std::vector<char> buffer(text.begin(), text.end());
+		buffer.resize(text.size() < 512 ? 512 : text.size() + 1, 0);
+		RunCommand(&buffer[0], 0);
+	};
+	// RCON mode never enters the main loop, and there RunCommand only sends a datagram.
+	if(settings.runMode == RUNMODE_RCON) run();
+	else if(!PostUiAction(run)) Log("[UI] Komut kuyrugu dolu.");
+}
+
+void UiCancelAutomation() { PostUiAction([]() { RuntimeCancelAutomation(); Log("[UI] Otomasyon iptal edildi."); }); }
+void UiUseTeleport(int settingsId) { PostUiAction([settingsId]() { useTeleport(settingsId); }); }
+
 void UiToolDiagnosticZip() {
-	RunToolScript("Create-DiagnosticReport.ps1", "-InstallRoot ..");
-	Log("[UI] Diagnostic report olusturuluyor...");
+	// Source checkout first, then a release asset copied next to the updater.
+	if(RunToolScript("tests\\Create-DiagnosticReport.ps1", "-Project UIF -ClientRoot ..") ||
+	   RunToolScript("Create-DiagnosticReport.ps1", "-Project UIF -ClientRoot .."))
+		Log("[UI] Tanilama raporu olusturuluyor...");
+	else
+		Log("[UI] Create-DiagnosticReport.ps1 bulunamadi (client/tests veya client klasoru).");
 }
 
 void UiToolOpenLogs() {
@@ -144,31 +226,42 @@ void UiToolOpenLogs() {
 }
 
 void UiToolSaveSettings() {
-	Log(SaveSettings() ? "[UI] Ayarlar kaydedildi." : "[UI] Ayarlar kaydedilemedi.");
+	PostUiAction([]() { Log(SaveSettings() ? "[UI] Ayarlar RakSAMPClient.xml dosyasina kaydedildi." : "[UI] Ayarlar kaydedilemedi."); });
 }
 
-void UiToolReloadSettings() { ReloadSettings(); Log("[UI] Ayarlar yeniden yuklendi."); }
-void UiToolReconnect() { sampDisconnect(0); resetPools(1, 2000); Log("[UI] Reconnect istendi."); }
-void UiToolDisconnect() { sampDisconnect(0); Log("[UI] Disconnect istendi."); }
+void UiToolReloadSettings() { PostUiAction([]() { ReloadSettings(); Log("[UI] Ayarlar yeniden yuklendi."); }); }
+void UiToolReconnect() { PostUiAction([]() { sampDisconnect(0); resetPools(1, 2000); Log("[UI] Yeniden baglanma istendi."); }); }
+void UiToolDisconnect() { PostUiAction([]() { sampDisconnect(0); Log("[UI] Baglanti kesme istendi."); }); }
 
 void UiGetSettings(char *nick, int nickCap, char *host, int hostCap, int *port, char *backend, int backendCap) {
+	std::lock_guard<std::recursive_mutex> lock(SettingsMutex());
 	if(nick && nickCap > 0) strncpy_s(nick, nickCap, settings.server.szNickname, _TRUNCATE);
 	if(host && hostCap > 0) strncpy_s(host, hostCap, settings.server.szAddr, _TRUNCATE);
 	if(port) *port = settings.server.iPort;
 	if(backend && backendCap > 0) strncpy_s(backend, backendCap, ClientOptions().backendUrl.c_str(), _TRUNCATE);
 }
+
 void UiApplySettings(const char *nick, const char *host, int port, const char *backend) {
-	if(nick) strncpy_s(settings.server.szNickname, sizeof(settings.server.szNickname), nick, _TRUNCATE);
-	if(host) strncpy_s(settings.server.szAddr, sizeof(settings.server.szAddr), host, _TRUNCATE);
-	if(port > 0) settings.server.iPort = port;
-	if(backend && backend[0]) {
-		std::string b = backend;
-		while(b.size() > 8 && b.back() == '/') b.pop_back();
-		ClientOptions().backendUrl = b;
-	}
-	Log("[UI] Ayarlar guncellendi (kaydetmek icin Save settings).");
+	const std::string n = nick ? nick : "", h = host ? host : "", b = backend ? backend : "";
+	PostUiAction([n, h, port, b]() {
+		std::string error;
+		if(ApplyClientSettings(n.c_str(), h.c_str(), port, b.c_str(), error))
+			Log("[UI] Ayarlar uygulandi; sunucu ve nick yeniden baglaninca gecerli olur.");
+		else
+			Log("[UI] Ayarlar uygulanmadi, gecersiz alan: %s", error.c_str());
+	});
 }
 
-void UiToolRollbackNow() {
-	RunToolScript("Update-RakSAMPClient.ps1", "-Project UIF -InstallRoot .. -RollbackLatest");
+bool UiToolRollbackNow() {
+	// The script waits for this process to exit before it swaps the executable.
+	if(RunToolScript("Update-RakSAMPClient.ps1", "-Project UIF -InstallRoot .. -RollbackLatest -WaitForClientExit")) return true;
+	Log("[UI] Update-RakSAMPClient.ps1 bulunamadi (client klasoru).");
+	return false;
+}
+
+void UiShutdownClient() {
+	if(pRakClient == NULL) return;
+	auto done = std::make_shared<std::atomic<bool>>(false);
+	if(!PostUiAction([done]() { sampDisconnect(0); done->store(true); })) return;
+	for(int i = 0; i < 75 && !done->load(); i++) Sleep(20);
 }

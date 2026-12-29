@@ -21,9 +21,9 @@ DWORD WINAPI inputThread(PVOID p)
 
 		SetConsoleMode(hStdInput, ENABLE_LINE_INPUT | ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT);
 		FlushConsoleInputBuffer(hStdInput);
-		ReadConsole(hStdInput, szInputBuffer, 512, &dwRead, NULL);
+		ReadConsole(hStdInput, szInputBuffer, sizeof(szInputBuffer) - 1, &dwRead, NULL);
 
-		RunCommand(szInputBuffer, 0);
+		UiRunCommand(szInputBuffer); // runs on the main thread
 
 		Sleep(5);
 	}

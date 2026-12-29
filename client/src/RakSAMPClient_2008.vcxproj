@@ -85,7 +85,7 @@
       <GenerateDebugInformation>false</GenerateDebugInformation>
       <AssemblyDebug />
       <ProgramDatabaseFile />
-      <GenerateMapFile>false</GenerateMapFile>
+      <GenerateMapFile>true</GenerateMapFile>
       <MapExports>false</MapExports>
       <SubSystem>Windows</SubSystem>
       <OptimizeReferences>true</OptimizeReferences>

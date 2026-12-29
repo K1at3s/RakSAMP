@@ -15,8 +15,11 @@ int RunCommand(char *szCMD, int iFromAutorun)
 	if(szCMD[0] == 0x00)
 		return 2;
 
-	if(settings.iConsole)
-		memset(&szCMD[(strlen(szCMD) - 2)], 0, 2);
+	// Console input ends with CR/LF; commands from other sources do not.
+	for(size_t len = strlen(szCMD); len && (szCMD[len - 1] == '\r' || szCMD[len - 1] == '\n'); )
+		szCMD[--len] = 0;
+	if(szCMD[0] == 0x00)
+		return 2;
 
 	if(settings.runMode == RUNMODE_RCON)
 	{
