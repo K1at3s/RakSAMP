@@ -19,6 +19,9 @@ RakSAMP is an automated group bot for the **UIF (United Islands Freeroam)** serv
 - **Group name learning** — `/stats` → "Group" button → correct group name read from the second dialog.
 - **Virtual world fix** — spawn menu "Freeroam" reply in GTA-client format; the bot spawns in the real freeroam.
 - **Security commands** — `?changepass` / `?email` PM-only with whitelisted names, UIF input menu automation.
+- **Window** — live log, war clock in the menu row, zone list (owner, flashing, ?zgo/?zsnip/?za buttons), member list, teleports and settings.
+- **War history** — every war is stored in MySQL; `/warstats`, `/leaderboard` and a war start alert (`/waralert`).
+- **Monitoring** — a Discord notice when the bot is silent for two minutes, member activity (`/activity`) and a persistent command log (`/audit`).
 
 ---
 
@@ -30,9 +33,21 @@ RakSAMP is an automated group bot for the **UIF (United Islands Freeroam)** serv
    - `RakSAMPClient.xml` — server address, bot name (`hakixld`), `normal_pos` spawn position.
    - On first launch, log in by typing `/login <password>` in the console (the server session is remembered afterwards).
    - The client shuts itself down if the backend is offline.
+   - The first start creates `%LOCALAPPDATA%\RakSAMP\device.key`. It identifies the device: do not share it. Without it the device needs a new approval.
+   - `owner_names` and `account_admins` list the players who may use `?grole`/`?grank`/`?unlink` and `?changepass`/`?email`.
 4. **Discord** — create the log channels with `/setup` (TR: `/kurulum`). Channels are NOT auto-created; only this command creates them. `/setup off` (TR: `/setup kapat`) deletes them.
 
 Update and rollback instructions are included with every release. The bundled `Update-RakSAMPClient.ps1` verifies the checksum and backs up the current EXE before installing (GitHub CLI sign-in required). Example: `./client/Update-RakSAMPClient.ps1 -Project UIF -InstallRoot 'C:\path\to\RakSAMP'`. Use the [diagnostic report tool](client/tests/Create-DiagnosticReport.ps1) to create a privacy-filtered report locally; it is never sent anywhere, and you should review it before sharing.
+
+### Clients on other computers
+
+By default the backend listens on its own computer only (`HOST=127.0.0.1`). If clients run elsewhere, set `HOST=0.0.0.0` in `.env` and open the port in the firewall for their addresses only. The traffic is plain HTTP; use a VPN or a tunnel when it crosses the internet.
+
+### Upgrading
+
+- Update the backend and the client **together**: an old client cannot connect to the new backend (HTTP 426), and an old backend lacks routes the new client uses.
+- Approved devices need no new approval; their device key is stored on the first connection. Start your own clients right after the update.
+- New tables and columns are added when the backend starts; take a backup first anyway.
 
 For MySQL backup and restore commands, see [`Discord/BACKUP-RESTORE.md`](Discord/BACKUP-RESTORE.md).
 
@@ -71,7 +86,7 @@ All commands are typed with the `?` prefix in the group chat. Messages prefixed 
 | `?zscan on/off` | Automatic zone scanning on/off |
 | `?zgo <#N\|tag\|name>` | Teleport to zone, wait 40s, return |
 | `?za` / `?zattack` | Zone attack (/gz) |
-| `?zsnip [zone]` | Zone sniper (attacks /gz when war ends, Co-Leader permission) |
+| `?zsnip [zone]` | Zone sniper (attacks /gz when war ends, Co-Leader permission). A new target cancels the previous chain |
 | `?zf` | Flashing zone distribution + scan unknowns |
 
 ### Group / Tag
@@ -91,7 +106,7 @@ All commands are typed with the `?` prefix in the group chat. Messages prefixed 
 | `?gz` / `?gz2` | Join war / call backup |
 | `?post [reason]` | Log the last group action as a Discord embed (30s reason window) |
 
-### Security (PM-only, whitelisted names)
+### Security (PM-only, names in `account_admins`)
 | Command | Description |
 |---------|-------------|
 | `?changepass` | UIF password change (input menu automation, confirm with `/r`) |
@@ -165,7 +180,14 @@ Command names are localized per server language (English base, Turkish localizat
 | `/zscan [on\|off\|sn]` | Automatic zone scan (`sn` = one-shot full verify) |
 | `/gzt [on\|off\|time]` | Zone-war countdown announcements |
 | `/gname` | Re-learn the group name |
-| `/setallowedrole [role]` | Allowed role for group commands (blank = everyone) |
+| `/setallowedrole [role]` | Allowed role for group commands (blank = managers only) |
+| `/warstats [days] [player]` / `/savasgecmisi` | Recorded wars: result, score, player totals |
+| `/leaderboard [days] [sort]` / `/siralama` | Ranks members by their war results |
+| `/waralert [state] [role]` / `/savasuyari` | Message sent to the zone-war channel when a war starts (manager) |
+| `/activity [days]` / `/aktiflik` | Members who have not been in game lately (from the last `/gmembers` list; allowed role or manager) |
+| `/bots [select]` / `/botlar` | Linked bots; selects the one that receives commands (allowed role or manager) |
+| `/audit` / `/denetim` | Who used which command and its result; kept for 90 days (manager) |
+| `/remote` / `/uzaktan` | Client status, recent logs and connection settings (manager) |
 
 ---
 
@@ -182,6 +204,9 @@ Command names are localized per server language (English base, Turkish localizat
 | `admin_logs` | Admin action logs |
 | `group_logs` | Group role change logs |
 | `roster_messages` | Roster link message posted/edited on `/gmembers` completion |
+| `war_results` / `war_player_stats` | War history and K/A/D/DMG per player |
+| `group_members` | Last member list (read by `/activity`) |
+| `command_audit` | Discord command log (90 days) |
 
 ---
 

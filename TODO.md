@@ -11,5 +11,7 @@
   - **09:03 kala** GZ var mı diye kontrol → o anda tekrar GZ'ye gir → çık → taramaya devam et *(mevcut g_zwCheckJoinSent)*
 
 ## Bekleyen
+- [ ] Yeni sürümün canlı denemesi: gerçek backend + Discord + oyun (oturum, savaş uyarısı, geçmiş, bot-offline uyarısı)
+- [ ] `/gmembers` "Last Active" metninin gerçek biçimini doğrula (`/activity` okuyamadıklarını ayrı listeler)
 - [ ] Zincir testi (canlı: ?zsnip <tag> → saldırı → ?yes → sonraki zone)
 - [x] Zincir sırasında ?zsnip ile yeni komut gelirse eski zinciri iptal et

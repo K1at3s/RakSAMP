@@ -19,6 +19,9 @@ RakSAMP, **UIF (United Islands Freeroam)** sunucusu için geliştirilmiş otomat
 - **Grup adı öğrenme** — `/stats` → "Group" butonu → ikinci diyalogdan doğru grup adı.
 - **Virtual world fix** — spawn menüsü "Freeroam" cevabı GTA-client formatında, bot gerçek freeroam'da spawn olur.
 - **Güvenlik komutları** — `?changepass` / `?email` yalnızca PM + yetkili isimlerle, UIF input menüsü otomasyonuyla.
+- **Pencere** — canlı log, menü satırında savaş sayacı, zone listesi (sahip, yanıp sönen, ?zgo/?zsnip/?za düğmeleri), üye listesi, ışınlanma noktaları ve ayarlar.
+- **Savaş geçmişi** — her savaş MySQL'e yazılır; `/warstats`, `/leaderboard` ve savaş başlangıç uyarısı (`/waralert`).
+- **Takip** — bot iki dakika ses vermezse Discord'a uyarı, üye aktifliği (`/activity`) ve kalıcı komut kaydı (`/audit`).
 
 ---
 
@@ -30,9 +33,21 @@ RakSAMP, **UIF (United Islands Freeroam)** sunucusu için geliştirilmiş otomat
    - `RakSAMPClient.xml` — sunucu adresi, bot ismi (`hakixld`), `normal_pos` spawn pozisyonu.
    - İlk açılışta konsola `/login <şifre>` yazarak hesaba gir (sunucu oturumu sonra hatırlar).
    - Backend kapalıysa client kendini kapatır.
+   - İlk açılışta `%LOCALAPPDATA%\RakSAMP\device.key` oluşur. Bu dosya cihazın kimliğidir: paylaşma. Silinirse cihaz yeniden onay ister.
+   - `owner_names` ve `account_admins` ayarları, `?grole`/`?grank`/`?unlink` ve `?changepass`/`?email` için yetkili oyuncu adlarını belirler.
 4. **Discord** — `/setup` (TR: `/kurulum`) komutuyla log kanallarını kur. Kanallar otomatik oluşturulmaz; yalnızca bu komutla kurulur. `/setup kapat` (EN: `/setup off`) ile silinir.
 
 İstemci güncelleme ve geri alma yönergesi her release'te bulunur. Release içindeki `Update-RakSAMPClient.ps1`, checksum'ı doğrular ve EXE'yi yedekleyerek günceller (GitHub CLI ile giriş gerekir). Örnek: `./client/Update-RakSAMPClient.ps1 -Project UIF -InstallRoot 'C:\path\to\RakSAMP'`. Gizlilik filtreli hata raporunu elle oluşturmak için [tanılama aracını](client/tests/Create-DiagnosticReport.ps1) kullanın; rapor hiçbir yere gönderilmez, paylaşmadan önce içeriğini inceleyin.
+
+### Client başka bilgisayardaysa
+
+Backend varsayılan olarak yalnızca kendi bilgisayarını dinler (`HOST=127.0.0.1`). Client'lar başka makinedeyse `.env` içinde `HOST=0.0.0.0` yap ve portu güvenlik duvarında yalnızca o adreslere aç. Trafik düz HTTP'dir; internetten geçiyorsa VPN veya tünel kullan.
+
+### Eski sürümden geçiş
+
+- Backend ve client'ı **birlikte** güncelle: eski client yeni backend'e bağlanamaz (HTTP 426), eski backend'de de yeni client'ın kullandığı adresler yoktur.
+- Onaylı cihazlar yeniden onay istemez; ilk bağlantıda cihaz anahtarı kaydedilir. Bu yüzden güncellemeden sonra kendi client'larını hemen başlat.
+- Yeni tablolar ve kolonlar backend açılışında kendiliğinden eklenir; yine de önce yedek al.
 
 MySQL yedekleme ve geri yükleme komutları için [`Discord/BACKUP-RESTORE.md`](Discord/BACKUP-RESTORE.md) yönergesine bakın.
 
@@ -71,7 +86,7 @@ Tüm komutlar grup chat'ine `?` önekiyle yazılır. `!` önekli mesajlar Discor
 | `?zscan on/off` | Otomatik zone tarama aç/kapa |
 | `?zgo <#N\|tag\|isim>` | Zone'a ışınlan, 40 sn bekle, geri dön |
 | `?za` / `?zattack` | Zone saldırısı (/gz) |
-| `?zsnip [zone]` | Zone sniper (savaş bitince /gz, Co-Leader yetki) |
+| `?zsnip [zone]` | Zone sniper (savaş bitince /gz, Co-Leader yetki). Yeni hedef verilirse eski zincir iptal olur |
 | `?zf` | Flashing zone dağılımı + bilinmeyenleri tara |
 
 ### Grup / Tag
@@ -91,7 +106,7 @@ Tüm komutlar grup chat'ine `?` önekiyle yazılır. `!` önekli mesajlar Discor
 | `?gz` / `?gz2` | Savaşa katıl / yedek çağır |
 | `?post [neden]` | Son grup aksiyonunu Discord embed olarak logla (30 sn gerekçe penceresi) |
 
-### Güvenlik (yalnızca PM + yetkili isimler)
+### Güvenlik (yalnızca PM + `account_admins` listesindeki isimler)
 | Komut | Açıklama |
 |-------|----------|
 | `?changepass` | UIF şifre değiştirme (input menüsü otomasyonu, `/r` ile onay) |
@@ -170,7 +185,14 @@ Komut adları sunucu diline göre lokalize edilir (EN taban, TR lokalizasyon).
 | `/zscan [on\|off\|sn]` | Otomatik zone tarama (`sn` = tek seferlik tam doğrulama) |
 | `/gzt [on\|off\|time]` | Zone savaşı geri sayım duyuruları |
 | `/gname` | Grup adını yeniden öğren |
-| `/setallowedrole [rol]` | Grup komutları için izinli rol (boş = herkes) |
+| `/setallowedrole [rol]` | Grup komutları için izinli rol (boş = yalnızca yöneticiler) |
+| `/warstats [gun] [oyuncu]` / `/savasgecmisi` | Kayıtlı savaşlar: sonuç, skor, oyuncu toplamları |
+| `/leaderboard [gun] [olcut]` / `/siralama` | Üyeleri savaş sonuçlarına göre sıralar |
+| `/waralert [durum] [rol]` / `/savasuyari` | Savaş başlayınca zone-war kanalına atılan mesaj (yönetici) |
+| `/activity [gun]` / `/aktiflik` | Uzun süredir oyuna girmeyen üyeler (son `/gmembers` listesinden; izinli rol veya yönetici) |
+| `/bots [sec]` / `/botlar` | Bağlı botlar; komutları alacak botu seçer (izinli rol veya yönetici) |
+| `/audit` / `/denetim` | Kim hangi komutu kullandı, sonucu ne oldu; 90 gün saklanır (yönetici) |
+| `/remote` / `/uzaktan` | Client durumu, son loglar ve bağlantı ayarları (yönetici) |
 
 ---
 
@@ -187,6 +209,9 @@ Komut adları sunucu diline göre lokalize edilir (EN taban, TR lokalizasyon).
 | `admin_logs` | Admin eylem logları |
 | `group_logs` | Grup rol değişikliği logları |
 | `roster_messages` | `/gmembers` bitiminde kanala atılan/düzenlenen roster link mesajı |
+| `war_results` / `war_player_stats` | Savaş geçmişi ve oyuncu başına K/A/D/DMG |
+| `group_members` | Son üye listesi (`/activity` buradan okur) |
+| `command_audit` | Discord komut kaydı (90 gün) |
 
 ---
 

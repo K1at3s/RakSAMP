@@ -1,3 +1,54 @@
+# Yayımlanmadı / Unreleased
+
+## Türkçe
+**Backend ve client birlikte güncellenmeli.** Ayrıntı: README → "Eski sürümden geçiş".
+
+### Yeni
+- **Pencere (Dear ImGui)**: canlı log, zone listesi, üye listesi, savaş sayacı, ışınlanma noktaları, ayarlar ve araçlar.
+- **Savaş geçmişi**: `/warstats`, `/leaderboard`; savaş başlayınca bir kez uyarı (`/waralert`, isteğe bağlı rol etiketi).
+- **`/activity`**, **`/bots`**, **`/audit`**, **`/remote`** komutları; bot iki dakika ses vermezse bot-commands kanalına uyarı.
+- **`?zsnip` yeni hedef**: çalışan zinciri iptal edip yenisini başlatır (bot veya zinciri başlatan kişi).
+- **`owner_names` / `account_admins`**: koda gömülü yetkili isimler `RakSAMPClient.xml` ayarına taşındı.
+
+### Güvenlik
+- API istekleri artık cihaz anahtarı ve süreli oturum gerektirir; HWID'i bilmek yetmez.
+- Backend varsayılan olarak yalnızca `127.0.0.1` dinler (`HOST` ile değişir).
+- `/setallowedrole` ayarlanmamışsa grup komutlarını yalnızca yöneticiler kullanır.
+- Oyundan gelen metin Discord'da `@everyone`, `@here` veya rol etiketleyemez.
+
+### Düzeltmeler
+- **Uzun mesaj botu kapatıyordu**: gruptan uzun bir `?astats`, Discord köprüsünden veya `/pm` ile uzun bir mesaj süreci sonlandırıyordu. Metin artık kırpılıyor.
+- "Bad nickname" reddi her seferinde ismi uzatıp belleği taşırıyordu.
+- Aynı anda ilk kez açılan client'lar farklı cihaz anahtarı üretebiliyordu.
+
+### Kaldırılan
+- Flood komutları ve artık hiç çalışmayan `!` konsol komutları (`!` grup sohbetidir).
+
+## English
+**Update the backend and the client together.** Details: README_EN → "Upgrading".
+
+### New
+- **Window (Dear ImGui)**: live log, zone list, member list, war clock, teleports, settings and tools.
+- **War history**: `/warstats`, `/leaderboard`; one alert when a war starts (`/waralert`, optional role mention).
+- **`/activity`**, **`/bots`**, **`/audit`** and **`/remote`** commands; a notice in the bot-commands channel when the bot is silent for two minutes.
+- **`?zsnip` with a new target** cancels the running chain and starts the new one (the bot or the person who started the chain).
+- **`owner_names` / `account_admins`**: the hard-coded player names moved to `RakSAMPClient.xml`.
+
+### Security
+- API requests now need a device key and an expiring session; knowing the HWID is not enough.
+- The backend listens on `127.0.0.1` only by default (`HOST` changes it).
+- Without `/setallowedrole`, only managers can use the group commands.
+- In-game text can no longer mention `@everyone`, `@here` or roles on Discord.
+
+### Fixes
+- **Long messages stopped the bot**: a long `?astats` in group chat, or a long message through the Discord bridge or `/pm`, ended the process. The text is now cut.
+- Every "bad nickname" rejection made the name longer until it overflowed its buffer.
+- Clients started together for the first time could create different device keys.
+
+### Removed
+- The flood commands and the `!` console commands that no longer ran (`!` is group chat).
+
+
 # v1.0 - 2026-09-15 (stable)
 
 ## Türkçe
