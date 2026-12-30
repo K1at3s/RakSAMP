@@ -1583,11 +1583,6 @@ app.get('/api/player/cache', async (req, res) => {
     }
 });
 
-// RakSAMP client: ogrenilen grup adi + kisa tag + KALICI sahip olunan zone
-// id'leri tek satir (group_name üzerinden UPSERT). zones JSON = o grubun
-// sahip oldugu TUM zone'lar (flashing filtresi yok — kalici harita).
-// Client acilista GET /api/groups ile BUGUNKU kayitlari geri yükler;
-// boylece dunun verisi otomatik olur, zones.txt gibi dosya YOK.
 // Our own wars are already announced with their result; this tells about zones that changed hands without us seeing it.
 async function announceZoneChanges(changes) {
     if (!changes.length) return;
@@ -1603,6 +1598,11 @@ async function announceZoneChanges(changes) {
     }
 }
 
+// RakSAMP client: ogrenilen grup adi + kisa tag + KALICI sahip olunan zone
+// id'leri tek satir (group_name üzerinden UPSERT). zones JSON = o grubun
+// sahip oldugu TUM zone'lar (flashing filtresi yok — kalici harita).
+// Client acilista GET /api/groups ile BUGUNKU kayitlari geri yükler;
+// boylece dunun verisi otomatik olur, zones.txt gibi dosya YOK.
 app.post('/api/groups', async (req, res) => {
     const groups = (req.body || {}).groups;
     if (!Array.isArray(groups)) return res.status(400).json({ success: false, message: "groups bekleniyor" });
