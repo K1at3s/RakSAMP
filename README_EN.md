@@ -57,6 +57,15 @@ The client accepts this certificate only; when it sees another one it stops befo
 - Approved devices need no new approval; their device key is stored on the first connection. Start your own clients right after the update.
 - New tables and columns are added when the backend starts; take a backup first anyway.
 
+### Web panel
+
+Wars, players, members, zones, the command log and a few settings in the browser. Off by default.
+
+1. To use it on the backend's own computer only, set `PANEL_URL=http://localhost:3001` in `.env` (`https://localhost:3001` when HTTPS is on). To open it from elsewhere, turn on HTTPS as described above first and set `PANEL_URL=https://<address>:3001`.
+2. Restart the backend, use `/panel` on Discord and open the link. It works once, for 5 minutes.
+
+Only people with the Manage Server permission can log in; when it is taken away the session ends within a minute. A session lasts 8 hours and ends when the backend restarts. Logins and changed settings are written to the `/audit` log. With a certificate from `make-certificate.js` the browser shows a warning; to avoid it use a trusted certificate such as Let's Encrypt.
+
 ### Automatic database backup
 
 With `BACKUP_HOUR=5` in `.env` the backend writes a backup to `Discord/backups/` at that hour every day and deletes those older than 14 days. If it fails, it reports once in the log channel and tries again every hour. Details and restoring: [BACKUP-RESTORE.md](Discord/BACKUP-RESTORE.md).
@@ -210,6 +219,7 @@ Command names are localized per server language (English base, Turkish localizat
 | `/waralert [state] [role]` / `/savasuyari` | Message sent to the zone-war channel when a war starts; off also stops the zone loss messages (manager) |
 | `/activity [days]` / `/aktiflik` | Members who have not been in game lately (from the last `/gmembers` list; allowed role or manager) |
 | `/bots [select]` / `/botlar` | Linked bots; selects the one that receives commands (allowed role or manager) |
+| `/panel` | One-time link to the web panel (manager) |
 | `/audit` / `/denetim` | Who used which command and its result; kept for 90 days (manager) |
 | `/remote` / `/uzaktan` | Client status, recent logs and connection settings (manager) |
 

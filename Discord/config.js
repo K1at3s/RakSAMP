@@ -38,6 +38,7 @@ module.exports = {
     HOST: process.env.HOST || '127.0.0.1',
     // Both set: the API is served over HTTPS (see make-certificate.js).
     TLS: { certFile: process.env.TLS_CERT_FILE || '', keyFile: process.env.TLS_KEY_FILE || '' },
+    PANEL_URL: process.env.PANEL_URL || '',
     DISCORD_BOT_TOKEN: botToken,
     DB: 'mysql',
     MYSQL: {

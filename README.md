@@ -57,6 +57,15 @@ Client yalnızca bu sertifikayı kabul eder; başka sertifika görürse cihaz an
 - Onaylı cihazlar yeniden onay istemez; ilk bağlantıda cihaz anahtarı kaydedilir. Bu yüzden güncellemeden sonra kendi client'larını hemen başlat.
 - Yeni tablolar ve kolonlar backend açılışında kendiliğinden eklenir; yine de önce yedek al.
 
+### Web paneli
+
+Savaşlar, oyuncular, üyeler, bölgeler, komut kaydı ve birkaç ayar tarayıcıda. Varsayılan olarak kapalıdır.
+
+1. Yalnızca backend'in bilgisayarında kullanacaksan `.env` içine `PANEL_URL=http://localhost:3001` yaz (HTTPS açıksa `https://localhost:3001`). Dışarıdan açılacaksa önce yukarıdaki gibi HTTPS'i aç, sonra `PANEL_URL=https://<adres>:3001` yaz.
+2. Backend'i yeniden başlat, Discord'da `/panel` yaz ve gelen bağlantıyı aç. Bağlantı 5 dakika geçerlidir, bir kez kullanılır.
+
+Yalnızca Sunucuyu Yönet yetkisi olanlar girebilir; yetkisi alınan kişinin oturumu en geç bir dakika içinde kapanır. Oturum 8 saat sürer, backend yeniden başlayınca biter. Girişler ve ayar değişiklikleri `/audit` kaydına yazılır. `make-certificate.js` ile yapılan sertifikada tarayıcı uyarı gösterir; uyarısız kullanım için tanınan bir sertifika (ör. Let's Encrypt) gerekir.
+
 ### Otomatik veritabanı yedeği
 
 `.env` içinde `BACKUP_HOUR=5` yazarsan backend her gün o saatte `Discord/backups/` klasörüne yedek alır, 14 günden eskileri siler. Alamazsa log kanalına bir kez haber verir ve saatte bir yeniden dener. Ayrıntı ve geri yükleme: [BACKUP-RESTORE.md](Discord/BACKUP-RESTORE.md).
@@ -215,6 +224,7 @@ Komut adları sunucu diline göre lokalize edilir (EN taban, TR lokalizasyon).
 | `/waralert [durum] [rol]` / `/savasuyari` | Savaş başlayınca zone-war kanalına atılan mesaj; kapalıyken bölge kaybı haberi de gelmez (yönetici) |
 | `/activity [gun]` / `/aktiflik` | Uzun süredir oyuna girmeyen üyeler (son `/gmembers` listesinden; izinli rol veya yönetici) |
 | `/bots [sec]` / `/botlar` | Bağlı botlar; komutları alacak botu seçer (izinli rol veya yönetici) |
+| `/panel` | Web paneline tek kullanımlık giriş bağlantısı (yönetici) |
 | `/audit` / `/denetim` | Kim hangi komutu kullandı, sonucu ne oldu; 90 gün saklanır (yönetici) |
 | `/remote` / `/uzaktan` | Client durumu, son loglar ve bağlantı ayarları (yönetici) |
 

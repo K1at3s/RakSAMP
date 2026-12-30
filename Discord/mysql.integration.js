@@ -165,6 +165,29 @@ async function main() {
             const text = JSON.stringify(render(report, { groupName: 'Weekly' }, tr));
             assert.match(text, tr ? /21 Aralık – 27 Aralık[^]*2 savaş, 1 galibiyet \(%50\)[^]*Önceki hafta: 1 savaş[^]*14 öldürme[^]*Kaybedilen: 1 #6[^]*1\/2[^]*Veli/ : /21 December – 27 December[^]*2 wars, 1 won \(50%\)/);
         }
+        // The web panel reads the same tables.
+        {
+            const http = require('node:http'), express = require('express');
+            const { createPanel, parsePanelUrl } = require('./utils/panel');
+            const { now: realNow } = Date;
+            Date.now = () => monday + 86400000; // the rows above are from that week
+            const app = express(), server = http.createServer(app);
+            await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+            const site = parsePanelUrl(`http://127.0.0.1:${server.address().port}`);
+            const panel = createPanel({ site, db, Guild, canManage: async () => true });
+            app.use(express.json()); app.use('/panel', panel.router); app.use((error, req, res, next) => res.status(500).json({ error: error.message }));
+            const token = panel.createLoginLink('weekly', { id: '7', username: 'Boss' }).split('=')[1];
+            const post = (path, body, cookie = '') => fetch(`${site.origin}/panel/${path}`, { method: 'POST', body: JSON.stringify(body), headers: { origin: site.origin, 'content-type': 'application/json', cookie } });
+            const cookie = (await post('login', { token })).headers.get('set-cookie').split(';')[0];
+            const data = await (await fetch(`${site.origin}/panel/data?days=365`, { headers: { cookie } })).json();
+            assert.equal(data.error, undefined);
+            assert.deepEqual([data.wars.wars, data.players[0].player, data.rivals.rivals[0].name, data.members.length, data.owners.length > 0, data.changes.length > 0, data.audit[0].command], [4, 'Ali', 'Foe', 2, true, true, 'panel']);
+            assert.equal((await post('settings', { key: 'warAlertEnabled', value: false }, cookie)).status, 200);
+            assert.equal((await Guild.findOne({ guildId: 'weekly' })).warAlertEnabled, false);
+            server.closeAllConnections(); server.close();
+            Date.now = realNow;
+        }
+
         let reachable = false, today = monday; const reports = [];
         const weekly = createWeeklyReports({ db, Guild, now: () => today, send: async (to, field) => { reports.push(`${to.guildId} ${field}`); return reachable ? 'c' : null; } });
         assert.equal(await weekly(), 0); reachable = true;

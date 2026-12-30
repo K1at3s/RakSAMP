@@ -1,6 +1,6 @@
 const express = require('express');
 const crypto = require('crypto');
-const { Client, GatewayIntentBits, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, StringSelectMenuBuilder, ChannelType, ModalBuilder, TextInputBuilder, TextInputStyle, REST, Routes } = require('discord.js');
+const { Client, GatewayIntentBits, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, StringSelectMenuBuilder, ChannelType, ModalBuilder, TextInputBuilder, TextInputStyle, PermissionFlagsBits, REST, Routes } = require('discord.js');
 
 const config = require('./config');
 const License = require('./models').License;
@@ -23,6 +23,7 @@ const { pruneAudit } = require('./utils/commandAudit');
 const { loadTls, createListener } = require('./utils/tls');
 const { createDailyBackup, runBackup, findMysqlBin } = require('./utils/dailyBackup');
 const { createWeeklyReports } = require('./utils/weeklyReport');
+const { parsePanelUrl, createPanel, setPanel } = require('./utils/panel');
 const warResultDelivery = createWarResultDelivery(db.execute);
 const warHistory = createWarHistory(db);
 const zoneHistory = createZoneHistory(db);
@@ -402,6 +403,20 @@ app.post('/api/handshake', createRateLimit({ limit: 30, windowMs: 60000 }), asyn
     if (shouldWarn('license-notify', 3000) && shouldWarn(`license:${hwid}:${keyId}`, 600000)) notifyUnapprovedDevice(hwid, keyId, state === 'new-key');
     return res.status(403).json({ success: false, errorCode: state === 'new-key' ? 'DEVICE_KEY_CHANGED' : 'NOT_APPROVED', fingerprint: keyId.slice(0, 8), message: 'Cihaz lisanslı değil veya onay bekliyor.' });
 });
+
+// Web panel (/panel), only when an address is configured. It has its own login, see utils/panel.js.
+async function canManage(guildId, userId) {
+    const guild = await client.guilds.fetch(guildId);
+    if (guild.ownerId === userId) return true;
+    try { return (await guild.members.fetch({ user: userId, force: true })).permissions.has(PermissionFlagsBits.ManageGuild); }
+    catch (err) { if (err.code === 10007) return false; throw err; } // no longer a member
+}
+const panelSite = parsePanelUrl(config.PANEL_URL);
+if (panelSite) {
+    const panel = createPanel({ site: panelSite, db, Guild, canManage });
+    app.use('/panel', panel.router);
+    setPanel(panel);
+}
 
 // Everything below needs the session token from the handshake.
 app.use('/api', (req, res, next) => clientAuth.requireClient(req, res, next).catch(next));
@@ -1845,6 +1860,7 @@ function start() {
     createListener(app, tls).listen(config.PORT, config.HOST, () => {
         console.log(`🚀 VDS Backend Aktif! ${tls ? 'https' : 'http'}://${config.HOST}:${config.PORT}`);
         if (tls) console.log(`   Sertifika SHA-256 (istemcide backend_certificate): ${tls.fingerprint}\n   Gecerlilik sonu: ${tls.validTo}`);
+        if (panelSite) console.log(`   Web paneli: ${panelSite.origin}/panel/ (giris icin Discord'da /panel)`);
         if (config.HOST === '127.0.0.1') console.log('   Yalnizca bu bilgisayardaki istemciler baglanabilir; uzak istemciler icin .env: HOST=0.0.0.0');
     }).on('error', err => { console.error('API baslatilamadi:', err.message); process.exit(1); });
 }

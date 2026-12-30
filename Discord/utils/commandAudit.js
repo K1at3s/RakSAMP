@@ -1,5 +1,6 @@
 // Kalici komut kaydi (command_audit): kim, ne zaman, hangi komutu verdi, sonuc ne oldu.
 // Mesaj metinleri ve HWID'ler saklanmaz; /send icin yalnizca komutun ilk kelimesi yazilir.
+const crypto = require('crypto');
 const db = require('../db');
 const { maskHwid } = require('./clientAuth');
 
@@ -46,6 +47,14 @@ function auditResult(interaction, command, status, reason) {
     });
 }
 
+// Girisler ve ayar degisiklikleri web panelinden.
+function auditPanel(session, detail) {
+    return save({
+        id: `p${crypto.randomBytes(15).toString('hex')}`, guildId: session.guildId, userId: session.userId, userName: session.userName,
+        command: 'panel', detail: detail.slice(0, 255), status: 'succeeded'
+    });
+}
+
 const pruneAudit = () => db.execute('DELETE FROM command_audit WHERE created_at < ?', [new Date(Date.now() - KEEP_DAYS * 86400000)]);
 
-module.exports = { auditCommand, auditResult, describeOptions, pruneAudit, KEEP_DAYS };
+module.exports = { auditCommand, auditResult, auditPanel, describeOptions, pruneAudit, KEEP_DAYS };
