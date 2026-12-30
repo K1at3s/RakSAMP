@@ -180,6 +180,16 @@ void sampSpawn()
 	Log("You have been spawned!");
 }
 
+// By default a text that does not fit an *_s buffer ends the process, and much of that text
+// comes from other players. The CRT leaves the buffer empty; keep the bot running.
+static void __cdecl OnInvalidParameter(const wchar_t *, const wchar_t *, const wchar_t *, unsigned int, uintptr_t) {
+	static DWORD last = 0;
+	if(last && GetTickCount() - last < 60000) return;
+	last = GetTickCount();
+	Log("[CRT] A text did not fit its buffer and was dropped.");
+}
+void InstallCrtGuard() { _set_invalid_parameter_handler(OnInvalidParameter); }
+
 void sendServerCommand(char *szCommand)
 {
     if(ClientReplay().enabled) { ClientReplay().commands.push_back(szCommand ? szCommand : ""); return; }
@@ -341,8 +351,7 @@ void sendChat(char *szMessage)
 	if(!szMessage || !szMessage[0]) return;
 	if(g_chatOutCount < CHAT_OUT_QUEUE_MAX)
 	{
-		strncpy_s(g_chatOutQueue[g_chatOutCount], sizeof(g_chatOutQueue[0]) - 1,
-			szMessage, sizeof(g_chatOutQueue[0]) - 1);
+		strncpy_s(g_chatOutQueue[g_chatOutCount], sizeof(g_chatOutQueue[0]), szMessage, _TRUNCATE);
 		g_chatOutCount++;
 		Log("[CHAT] Kuyruga eklendi (%d/16): %s", g_chatOutCount, szMessage);
 	}

@@ -12,6 +12,7 @@ void sampDisconnect(int iTimeout);
 void sampRequestClass(int iClass);
 void sampSpawn();
 void sendServerCommand(char *szCommand);
+void InstallCrtGuard();
 void sendChat(char *szMessage);
 void ProcessChatOutQueue();
 void sendRconCommand(char *szRCONCmd, int iIsLogin);

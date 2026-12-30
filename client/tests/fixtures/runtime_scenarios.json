@@ -431,5 +431,86 @@
                            "text":  "/gz"
                        }
                    ]
+    },
+    {
+        "name":  "overlong-player-text-does-not-stop-the-bot",
+        "events":  [
+                       {
+                           "type":  "setup"
+                       },
+                       {
+                           "type":  "zone",
+                           "id":  5
+                       },
+                       {
+                           "type":  "player",
+                           "id":  2,
+                           "name":  "Other"
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?astats AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                           "sender":  2
+                       },
+                       {
+                           "type":  "tick"
+                       },
+                       {
+                           "type":  "pump"
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?zsnip AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                           "sender":  2
+                       },
+                       {
+                           "type":  "tick"
+                       },
+                       {
+                           "type":  "pump"
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?zgo AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                           "sender":  2
+                       },
+                       {
+                           "type":  "tick"
+                       },
+                       {
+                           "type":  "pump"
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?za AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                           "sender":  2
+                       },
+                       {
+                           "type":  "tick"
+                       },
+                       {
+                           "type":  "pump"
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?welcomemsg AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                           "sender":  2
+                       },
+                       {
+                           "type":  "tick"
+                       },
+                       {
+                           "type":  "pump"
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?test",
+                           "sender":  2
+                       },
+                       {
+                           "type":  "expect_chat_contains",
+                           "text":  "Bot is running"
+                       }
+                   ]
     }
 ]

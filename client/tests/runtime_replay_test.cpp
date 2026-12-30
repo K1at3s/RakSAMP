@@ -232,6 +232,7 @@ int main(int argc, char **argv) {
                 assert(count == event.at("count").get<int>());
             } else if(type == "expect_no_command") assert(!Contains(ClientReplay().commands, event.at("text")));
             else if(type == "expect_no_chat_contains") { for(const auto &line : ClientReplay().chats) assert(line.find(event.at("text").get<std::string>()) == std::string::npos); }
+    InstallCrtGuard();
             else if(type == "disconnect") { resetPools(1, 0); }
             else if(type == "login_tick") { assert(ProcessLoginGate(g_loginPendingUntil)); }
             else if(type == "dialog") {

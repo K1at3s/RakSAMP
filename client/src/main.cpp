@@ -57,6 +57,8 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 	SetUnhandledExceptionFilter(RakUnhandledException);
 	srand((unsigned int)ClientTick());
 
+	InstallCrtGuard();
+
 	// load up settings
 	if(!LoadSettings())
 	{
@@ -211,7 +213,7 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 				if(strcmp(szInfo, szLastInfo) != 0)
 				{
 					UiSetStatus(szInfo);
-					sprintf_s(szLastInfo, szInfo);
+					strcpy_s(szLastInfo, szInfo);
 				}
 			}
 

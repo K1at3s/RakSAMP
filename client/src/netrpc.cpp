@@ -1371,7 +1371,7 @@ void StartPm(const char *target, const char *message, const char *discordUser, c
 
 	// Mesaj icerigi: "[Discord][kullan?c?]: mesaj" - ozel mesaj olarak gider.
 	char szOut[256];
-	sprintf_s(szOut, sizeof(szOut), "[Discord][%s]: %s",
+	_snprintf_s(szOut, sizeof(szOut), _TRUNCATE, "[Discord][%s]: %s",
 		(discordUser && discordUser[0]) ? discordUser : "Discord", message);
 
 	// HEDEF: UIF /pm <oyuncuID> <mesaj> kullanir. Discord'da isim girildiyse
@@ -1407,9 +1407,9 @@ void StartPm(const char *target, const char *message, const char *discordUser, c
 
 	char szCmd[300];
 	if(iTargetId >= 0)
-		sprintf_s(szCmd, sizeof(szCmd), "/pm %d %s", iTargetId, szOut);
+		_snprintf_s(szCmd, sizeof(szCmd), _TRUNCATE, "/pm %d %s", iTargetId, szOut);
 	else
-		sprintf_s(szCmd, sizeof(szCmd), "/pm %s %s", target, szOut); // isimle dene
+		_snprintf_s(szCmd, sizeof(szCmd), _TRUNCATE, "/pm %s %s", target, szOut); // isimle dene
 	g_bridgeSuppressEcho++;
 	sendServerCommand(szCmd);
 	Log("[PM] Discord'dan ozel mesaj g?nderildi: hedef '%s' (id %d): %s", target, iTargetId, szOut);
@@ -1719,7 +1719,7 @@ static void CheckGroupLogMessage(const char *msg)
 		g_grAnnounce[0] = 0;
 		g_bridgeSuppressEcho++;
 		char szGrMsg[160];
-		sprintf_s(szGrMsg, sizeof(szGrMsg), "!%s: %s -> %s", target, oldRank[0] ? oldRank : "?", newRank[0] ? newRank : "?");
+		_snprintf_s(szGrMsg, sizeof(szGrMsg), _TRUNCATE, "!%s: %s -> %s", target, oldRank[0] ? oldRank : "?", newRank[0] ? newRank : "?");
 		sendChat(szGrMsg);
 		Log("[GROLE] Degisiklik duyuruldu: %s.", szGrMsg);
 	}
@@ -2067,7 +2067,7 @@ static void EnsureAccountId(const char *szName)
 	DWORD dw = ClientTick();
 	if(!g_accPendingName.empty() && dw - g_accPendingAt < ACC_PROBE_TIMEOUT_MS) return; // zaten bir tanesi soruluyor
 	char szCmd[96];
-	sprintf_s(szCmd, sizeof(szCmd), "/stats %s", szName);
+	_snprintf_s(szCmd, sizeof(szCmd), _TRUNCATE, "/stats %s", szName);
 	Log("[ACC] Hesap ID bilinmiyor, sunucuya soruluyor: %s", szCmd);
 	g_accPendingName = szName;
 	g_accPendingAt = dw;
@@ -3200,7 +3200,7 @@ static void ZtkVerifyComplete(const char *szInfo)
 	Log("[ZSNIP] Zone #%d sahibi uyusmadi (beklenen %s, gercek %s) - saldiri iptal.", zid, g_snipGroupName, szHave[0] ? szHave : "?");
 	g_bridgeSuppressEcho++;
 	char szMsg[128];
-	sprintf_s(szMsg, sizeof(szMsg), LM("!Zone #%d artik %s degil (%s), atlaniyor.", "!Zone #%d is no longer %s (%s), skipping."), zid, g_snipGroupName, szHave[0] ? szHave : "?");
+	_snprintf_s(szMsg, sizeof(szMsg), _TRUNCATE, LM("!Zone #%d artik %s degil (%s), atlaniyor.", "!Zone #%d is no longer %s (%s), skipping."), zid, g_snipGroupName, szHave[0] ? szHave : "?");
 	sendChat(szMsg);
 	if(g_snipZoneCount > 0 && g_snipZoneIdx + 1 < g_snipZoneCount)
 	{
@@ -4116,12 +4116,13 @@ void ConnectionRejected(RPCParameters *rpcParams)
 	}
 	else if(byteRejectReason==REJECT_REASON_BAD_NICKNAME)
 	{
-		char szNewNick[32], randgen[4];
+		char szNewNick[32], randgen[5];
 
 		iGettingNewName = true;
 
 		gen_random(randgen, 4);
-		sprintf(szNewNick, "%s_%s", g_szNickName, randgen);
+		// From the configured nick: the name must not grow with every rejection.
+		sprintf_s(szNewNick, sizeof(szNewNick), "%.14s_%s", settings.server.szNickname, randgen);
 
 		Log("[RAKSAMP] Bad nickname. Changing name to %s", szNewNick);
 
@@ -4804,9 +4805,9 @@ if(g_zwCapturingKillList && !g_zwKillListSent)
 						if(!strPick.empty()) strEnemy = strPick;
 					}
 					if(strEnemy.empty())
-						sprintf_s(szGreet, sizeof(szGreet), LM("!Hos geldin %s! Grup savasindayiz! Destek icin /gz2 yaz!", "!Welcome %s! We are in a ZONE WAR! Type /gz2 for backup!"), szName);
+						_snprintf_s(szGreet, sizeof(szGreet), _TRUNCATE, LM("!Hos geldin %s! Grup savasindayiz! Destek icin /gz2 yaz!", "!Welcome %s! We are in a ZONE WAR! Type /gz2 for backup!"), szName);
 					else
-						sprintf_s(szGreet, sizeof(szGreet), LM("!Hos geldin %s! %s grubuyla bolge savasindayiz! Destek icin /gz2 yaz!", "!Welcome %s! We are in a ZONE WAR against %s! Type /gz2 for backup!"), szName, strEnemy.c_str());
+						_snprintf_s(szGreet, sizeof(szGreet), _TRUNCATE, LM("!Hos geldin %s! %s grubuyla bolge savasindayiz! Destek icin /gz2 yaz!", "!Welcome %s! We are in a ZONE WAR against %s! Type /gz2 for backup!"), szName, strEnemy.c_str());
 				}
 				else
 				{
@@ -4814,17 +4815,17 @@ if(g_zwCapturingKillList && !g_zwKillListSent)
 					if(!per.empty()){
 						if(strstr(per.c_str(), "%s")){
 							char tmp[224]; sprintf_s(tmp, sizeof(tmp), per.c_str(), szName);
-							sprintf_s(szGreet, sizeof(szGreet), "!%s", tmp);
+							_snprintf_s(szGreet, sizeof(szGreet), _TRUNCATE, "!%s", tmp);
 						} else {
-							sprintf_s(szGreet, sizeof(szGreet), "!%s", per.c_str());
+							_snprintf_s(szGreet, sizeof(szGreet), _TRUNCATE, "!%s", per.c_str());
 						}
 					} else if(!g_welcomeMessage.empty())
 					{
-						sprintf_s(szGreet, sizeof(szGreet), "!%s", g_welcomeMessage.c_str());
+						_snprintf_s(szGreet, sizeof(szGreet), _TRUNCATE, "!%s", g_welcomeMessage.c_str());
 					}
 					else
 					{
-						sprintf_s(szGreet, sizeof(szGreet), LM("!Tekrar hos geldin %s!", "!Welcome back %s!"), szName);
+						_snprintf_s(szGreet, sizeof(szGreet), _TRUNCATE, LM("!Tekrar hos geldin %s!", "!Welcome back %s!"), szName);
 					}
 				}
 g_bridgeSuppressEcho++;
@@ -5350,17 +5351,17 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 				if(!senderName[0]){
 						// Fallback global (eski davranis)
 						char szMsg[256] = {0};
-						strncpy_s(szMsg, sizeof(szMsg) - 1, pArg, sizeof(szMsg) - 1);
+						strncpy_s(szMsg, sizeof(szMsg), pArg, _TRUNCATE);
 						Log("[WELCOME] Global welcomemsg ayarlaniyor: %s", szMsg);
 						SetWelcomeMessage(szMsg);
 					} else if(!_stricmp(pArg, "clear")){
 						Log("[WELCOME] Per-user %s siliniyor", senderName);
 						SetWelcomePerUser(senderName, "");
-						g_bridgeSuppressEcho++; char tmp[128]; sprintf_s(tmp,LM("!%s icin ozel karsilama silindi.", "!Per-user welcome removed for %s."), senderName); sendChat(tmp);
+						g_bridgeSuppressEcho++; char tmp[128]; _snprintf_s(tmp, sizeof(tmp), _TRUNCATE, LM("!%s icin ozel karsilama silindi.", "!Per-user welcome removed for %s."), senderName); sendChat(tmp);
 					} else {
 						Log("[WELCOME] Per-user %s (self) -> %s", senderName, pArg);
 						SetWelcomePerUser(senderName, pArg);
-						g_bridgeSuppressEcho++; char tmp[128]; sprintf_s(tmp,LM("!%s icin ozel karsilama ayarlandi.", "!Per-user welcome set for %s."), senderName); sendChat(tmp);
+						g_bridgeSuppressEcho++; char tmp[128]; _snprintf_s(tmp, sizeof(tmp), _TRUNCATE, LM("!%s icin ozel karsilama ayarlandi.", "!Per-user welcome set for %s."), senderName); sendChat(tmp);
 					}
 				}
 			}
@@ -5377,7 +5378,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 				else
 				{
 					char szMsg[256] = {0};
-					strncpy_s(szMsg, sizeof(szMsg) - 1, pArg, sizeof(szMsg) - 1);
+					strncpy_s(szMsg, sizeof(szMsg), pArg, _TRUNCATE);
 					Log("[WELCOME] ?gm ayarlaniyor: %s", szMsg);
 					SetWelcomeMessage(szMsg);
 				}
@@ -5386,7 +5387,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 			else if(!strncmp(pGroupMsg, "?gzt", 4) && (pGroupMsg[4] == '\0' || pGroupMsg[4] == ' '))
 			{
 				// ?gzt on / ?gzt off: geri sayim duyurularini ac/kapat (YS botu gibi)
-				const char *pArg = pGroupMsg + 5;
+				const char *pArg = pGroupMsg + 4;
 				while(*pArg == ' ') pArg++;
 				if(!_stricmp(pArg, "on"))
 				{
@@ -5552,7 +5553,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 			{
 				Log("[ASTATS] ?astats yakalandi.");
 				char szCmd[64];
-				sprintf_s(szCmd, sizeof(szCmd), "/astats %s", pGroupMsg + 7);
+				_snprintf_s(szCmd, sizeof(szCmd), _TRUNCATE, "/astats %s", pGroupMsg + 7);
 				sendServerCommand(szCmd);
 			}
 			// --- ?alogs <id|isim|a:id|o:id> : admin loglari DB'den (uL.Hold formatinda) ---
@@ -5701,7 +5702,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 								Log("[TAG] '%s' -> '[%s]' yerel + DB'ye kaydedildi.", szName, szTag);
 								g_bridgeSuppressEcho++;
 								char szOk[96];
-								sprintf_s(szOk, sizeof(szOk), LM("!%s -> [%s] kaydedildi.", "!%s -> [%s] saved."), szName, szTag);
+								_snprintf_s(szOk, sizeof(szOk), _TRUNCATE, LM("!%s -> [%s] kaydedildi.", "!%s -> [%s] saved."), szName, szTag);
 								sendChat(szOk);
 							}
 						}
@@ -5719,7 +5720,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 			// aralikli tekrarla; ?zscan off -> durdur. Argumansiz -> durumu bildir. ---
 			else if(!strncmp(pGroupMsg, "?zscan", 6) && (pGroupMsg[6] == '\0' || pGroupMsg[6] == ' '))
 			{
-				const char *pArg = pGroupMsg + 7;
+				const char *pArg = pGroupMsg + 6;
 				while(*pArg == ' ') pArg++;
 				if(!_stricmp(pArg, "on"))
 				{
@@ -5840,7 +5841,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 					Log("[ZGO] Tag '%s' birden fazla gruba ait, isimle netlestiriliyor.", pArg);
 					g_bridgeSuppressEcho++;
 					char szCol[160];
-					sprintf_s(szCol, sizeof(szCol),
+					_snprintf_s(szCol, sizeof(szCol), _TRUNCATE,
 						LM("!'%s' tag'i birden fazla gruba ait - tam isim yaz (??zgo <tam isim>).",
 							"!'%s' tag belongs to multiple groups - use full name (??zgo <full name>)."), pArg);
 					sendChat(szCol);
@@ -5930,7 +5931,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 						Log("[ZONE] Tag '%s' birden fazla gruba ait, ?za iptal edildi.", pA);
 						g_bridgeSuppressEcho++;
 						char szCol[160];
-						sprintf_s(szCol, sizeof(szCol),
+						_snprintf_s(szCol, sizeof(szCol), _TRUNCATE,
 							LM("!'%s' tag'i birden fazla gruba ait - tam isim yaz (??za <tam isim>).",
 								"!'%s' tag belongs to multiple groups - use full name (??za <full name>)."), pA);
 						sendChat(szCol);
@@ -6037,7 +6038,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 					Log("[ZSNIP] Tag '%s' birden fazla gruba ait, sniper baslatilmadi.", pArg);
 					g_bridgeSuppressEcho++;
 					char szCol[160];
-					sprintf_s(szCol, sizeof(szCol),
+					_snprintf_s(szCol, sizeof(szCol), _TRUNCATE,
 						LM("!'%s' tag'i birden fazla gruba ait - tam isim yaz (??zsnip <tam isim>).",
 							"!'%s' tag belongs to multiple groups - use full name (??zsnip <full name>)."), pArg);
 					sendChat(szCol);
@@ -6047,7 +6048,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 				{
 					Log("[ZSNIP] %s icin zone bulunamadi, sniper baslatilmadi.", pArg);
 					char szNF[96];
-					sprintf_s(szNF, sizeof(szNF), LM("!Zone bulunamadi: %s", "!Zone not found: %s"), pArg);
+					_snprintf_s(szNF, sizeof(szNF), _TRUNCATE, LM("!Zone bulunamadi: %s", "!Zone not found: %s"), pArg);
 					g_bridgeSuppressEcho++;
 					sendChat(szNF);
 					return;

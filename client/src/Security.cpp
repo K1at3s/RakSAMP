@@ -414,7 +414,7 @@ void PollDiscordChat() {
                 // HandleGroupCommand "!!" aradigi icin bu tek "!" Discord'a geri gitmez.
                 std::string snd = "![Discord] " + author + ": " + text;
                 char szBuf[300] = {0};
-                strncpy_s(szBuf, sizeof(szBuf) - 1, snd.c_str(), sizeof(szBuf) - 1);
+                strncpy_s(szBuf, sizeof(szBuf), snd.c_str(), _TRUNCATE);
                 sendChat(szBuf);
             }
         }
