@@ -121,7 +121,7 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 	}
 
 	char szInfo[768];
-	char szLastInfo[768];
+	char szLastInfo[768] = {};
 	
 	int iLastMoney = iMoney;
 	int iLastDrunkLevel = iDrunkLevel;
@@ -131,7 +131,8 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 	while(1)
 	{
 		UiGamePump();
-		UpdateNetwork(pRakClient);
+		try { UpdateNetwork(pRakClient); }
+		catch(const std::exception &error) { Log("[NET] A server message was dropped: %s", error.what()); }
 		PumpBackendHttp();
 		ProcessAutomationRuntime();
 
@@ -199,15 +200,15 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 				if(settings.fPlayerHealth > 200.0f)
 					sprintf_s(szHealthText, sizeof(szHealthText), "N/A");
 				else
-					sprintf_s(szHealthText, sizeof(szHealthText), "%.2f", settings.fPlayerHealth);
+					_snprintf_s(szHealthText, sizeof(szHealthText), _TRUNCATE, "%.2f", settings.fPlayerHealth);
 
 				if(settings.fPlayerArmour > 200.0f)
 					sprintf_s(szArmourText, sizeof(szArmourText), "N/A");
 				else
-					sprintf_s(szArmourText, sizeof(szArmourText), "%.2f", settings.fPlayerArmour);
+					_snprintf_s(szArmourText, sizeof(szArmourText), _TRUNCATE, "%.2f", settings.fPlayerArmour);
 
 				const std::string backend = DescribeBackend();
-				sprintf_s(szInfo, sizeof(szInfo), "Hostname: %s     Players: %d     Ping: %d     Authors: %s\nHealth: %s     Armour: %s     Skin: %d     X: %.4f     Y: %.4f     Z: %.4f     Rotation: %.4f\n%s",
+				_snprintf_s(szInfo, sizeof(szInfo), _TRUNCATE, "Hostname: %s     Players: %d     Ping: %d     Authors: %s\nHealth: %s     Armour: %s     Skin: %d     X: %.4f     Y: %.4f     Z: %.4f     Rotation: %.4f\n%s",
 				g_szHostName, getPlayerCount(), playerInfo[g_myPlayerID].dwPing, AUTHOR, szHealthText, szArmourText, iLocalPlayerSkin, settings.fNormalModePos[0], settings.fNormalModePos[1], settings.fNormalModePos[2], settings.fNormalModeRot, backend.c_str());
 				
 				if(strcmp(szInfo, szLastInfo) != 0)
@@ -392,7 +393,7 @@ void Log(char *fmt, ...)
 
 	va_list args;
 	va_start(args, fmt);
-	vsprintf_s(buffer, 2048, fmt, args);
+	_vsnprintf_s(buffer, sizeof(buffer), _TRUNCATE, fmt, args);
 	va_end(args);
 	const std::string safe = RedactLogSecrets(buffer);
 	strncpy_s(buffer, sizeof(buffer), safe.c_str(), _TRUNCATE);

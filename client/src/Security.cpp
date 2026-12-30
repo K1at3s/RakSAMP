@@ -36,7 +36,8 @@ void SetBackendBase(const std::string &base) {
 void PumpBackendHttp() {
     if(ClientReplay().enabled) {
         auto pending = std::move(ClientReplay().completions); ClientReplay().completions.clear();
-        for(const auto &callback : pending) callback(); return;
+        for(const auto &callback : pending) try { callback(); } catch(...) {} // like BackendHttpQueue::Pump
+        return;
     }
     BackendQueue().Pump();
 }
@@ -219,7 +220,7 @@ void TriggerWarHelp(const char *playerName) {
     };
 
     const unsigned long generation = s_backendLinkGeneration;
-    QueueBackend("POST", "/api/warhelp", body.dump(), [generation](const BackendResponse &res) {
+    QueueBackend("POST", "/api/warhelp", JsonBody(body), [generation](const BackendResponse &res) {
     if(generation != s_backendLinkGeneration) return;
     if (res && res->status == 200) {
         std::cout << "[WARHELP] Discord'a yardim cagrisi gonderildi!\n";
@@ -236,7 +237,7 @@ void ToggleDiscordChat() {
     json body = { {"hwid", g_myHWID} };
 
     const unsigned long generation = s_backendLinkGeneration;
-    QueueBackend("POST", "/api/groupchat/toggle", body.dump(), [generation](const BackendResponse &res) {
+    QueueBackend("POST", "/api/groupchat/toggle", JsonBody(body), [generation](const BackendResponse &res) {
     if(generation != s_backendLinkGeneration) return;
     if (res && res->status == 200) {
         try {
@@ -271,7 +272,7 @@ static void TrySaveBotLang() {
 
         json body = {{"hwid", g_myHWID}, {"lang", g_langTurkish ? "tr" : "en"}};
         const bool requestedLang = g_langTurkish;
-        QueueBackend("POST", "/api/lang/set", body.dump(), [requestedLang](const BackendResponse &res) {
+        QueueBackend("POST", "/api/lang/set", JsonBody(body), [requestedLang](const BackendResponse &res) {
         if(requestedLang != g_langTurkish) return;
         if(res && res->status == 200 && json::parse(res->body).value("success", false)) {
             s_langPending = false;
@@ -295,7 +296,7 @@ static DWORD s_unlinkRetryAt = 0;
 bool ServerSetGuildId(const char *guildId) {
     if(s_unlinkPending || !g_isEngineActive || !guildId || !*guildId) return false;
     const json body = {{"hwid", g_myHWID}, {"guildId", guildId}};
-    return QueueBackendRequest("POST", "/api/guildid", body.dump(), [](const BackendResponse &res) {
+    return QueueBackendRequest("POST", "/api/guildid", JsonBody(body), [](const BackendResponse &res) {
         bool ok = false, linked = false;
         try {
             const json reply = json::parse(res ? res->body : "{}");
@@ -322,7 +323,7 @@ void ProcessDiscordUnlink() {
 
         json body = {{"hwid", g_myHWID}};
         const unsigned long generation = s_backendLinkGeneration;
-        QueueBackend("POST", "/api/unlink", body.dump(), [generation](const BackendResponse &res) {
+        QueueBackend("POST", "/api/unlink", JsonBody(body), [generation](const BackendResponse &res) {
         if(generation != s_backendLinkGeneration) return;
         if(res && res->status == 200 && json::parse(res->body).value("success", false)) {
             s_unlinkPending = false;
@@ -349,7 +350,7 @@ void SendGroupChatToDiscord(const char *text, const char *author) {
 
     try {
         const json body = BuildGroupChatPayload(g_myHWID, author, text);
-        const std::string payload = body.dump();
+        const std::string payload = JsonBody(body);
 
         QueueBackend("POST", "/api/groupchat", payload, [](const BackendResponse &res) {
         if(!res || res->status != 200)
@@ -437,7 +438,7 @@ void SendGStatsToDiscord(const char *szInfo) {
     };
 
     const unsigned long generation = s_backendLinkGeneration;
-    QueueBackend("POST", "/api/gstats", body.dump(), [generation](const BackendResponse &res) {
+    QueueBackend("POST", "/api/gstats", JsonBody(body), [generation](const BackendResponse &res) {
     if(generation != s_backendLinkGeneration) return;
     if (res && res->status == 200) {
         std::cout << "[GSTATS] Discord'a gonderildi!\n";
@@ -463,7 +464,7 @@ void SendAdminsToDiscord(const char *szInfo) {
     };
 
     const unsigned long generation = s_backendLinkGeneration;
-    QueueBackend("POST", "/api/admins", body.dump(), [generation](const BackendResponse &res) {
+    QueueBackend("POST", "/api/admins", JsonBody(body), [generation](const BackendResponse &res) {
     if(generation != s_backendLinkGeneration) return;
     if (res && res->status == 200) {
         std::cout << "[ADMINS] Discord'a gonderildi!\n";
@@ -487,7 +488,7 @@ void SendBackupCall(const char *playerName) {
     };
 
     const unsigned long generation = s_backendLinkGeneration;
-    QueueBackend("POST", "/api/backup", body.dump(), [generation](const BackendResponse &res) {
+    QueueBackend("POST", "/api/backup", JsonBody(body), [generation](const BackendResponse &res) {
     if(generation != s_backendLinkGeneration) return;
     if (res && res->status == 200) {
         std::cout << "[BACKUP] Discord'a backup cagrisi gonderildi!\n";
@@ -510,7 +511,7 @@ void SendWelcomeBack(const char *playerName) {
     };
 
     const unsigned long generation = s_backendLinkGeneration;
-    QueueBackend("POST", "/api/welcome", body.dump(), [generation](const BackendResponse &res) {
+    QueueBackend("POST", "/api/welcome", JsonBody(body), [generation](const BackendResponse &res) {
     if(generation != s_backendLinkGeneration) return;
     if (res && res->status == 200) {
         try {
@@ -533,7 +534,7 @@ void ToggleWelcomeBackEx(int force) {
     if(!g_isEngineActive || g_sessionToken.empty()) return;
     json body = {{"hwid", g_myHWID}};
     if(force >= 0) body["enabled"] = force != 0;
-    QueueBackendRequest("POST", "/api/welcome/toggle", body.dump(), [](const BackendResponse &res) {
+    QueueBackendRequest("POST", "/api/welcome/toggle", JsonBody(body), [](const BackendResponse &res) {
         bool ok = false;
         try {
             if(res && res->status == 200) { const json data = json::parse(res->body); ok = data.value("success", false); if(ok) g_welcomeEnabled = data.value("enabled", g_welcomeEnabled); }
@@ -547,7 +548,7 @@ void ToggleWelcomeBackEx(int force) {
 void SetWelcomePerUser(const char *target, const char *message) {
     if(!g_isEngineActive || !target || !*target) return;
     json body = {{"hwid", g_myHWID}, {"target", target}, {"message", message ? message : ""}};
-    QueueBackendRequest("POST", "/api/welcome/peruser", body.dump(), [](const BackendResponse &res) {
+    QueueBackendRequest("POST", "/api/welcome/peruser", JsonBody(body), [](const BackendResponse &res) {
         Log("[WELCOME] Per-user setting response: HTTP %d", res ? res->status : 0);
     });
 }
@@ -572,7 +573,7 @@ void SetWelcomeMessage(const char *message) {
     };
 
     const unsigned long generation = s_backendLinkGeneration;
-    QueueBackend("POST", "/api/welcome/message", body.dump(), [generation](const BackendResponse &res) {
+    QueueBackend("POST", "/api/welcome/message", JsonBody(body), [generation](const BackendResponse &res) {
     if(generation != s_backendLinkGeneration) return;
     if (res && res->status == 200) {
         try {
@@ -619,7 +620,7 @@ static void FlushDiscordCommandStatuses() {
     if(g_sessionToken.empty() || s_statusInFlight || s_commandStatusOutbox.empty()) return;
     const json status = s_commandStatusOutbox.front();
     s_statusInFlight = true;
-    if(!QueueBackend("POST", "/api/command/status", status.dump(), [status](const BackendResponse &res) {
+    if(!QueueBackend("POST", "/api/command/status", JsonBody(status), [status](const BackendResponse &res) {
         s_statusInFlight = false;
         if(!res || res->status >= 500 || res->status == 401) return; // kept and sent again
         if(!s_commandStatusOutbox.empty() && s_commandStatusOutbox.front() == status)
@@ -638,7 +639,7 @@ void SendDiscordCommandStatus(const char *requesterId, const char *status, const
 // Answer to the Discord /remote command.
 static void SendRemoteReport(const std::string &requesterId, const char *kind, bool ok, const std::string &data) {
     const json body = {{"requesterId", requesterId}, {"kind", kind}, {"ok", ok}, {"data", data}};
-    QueueBackendRequest("POST", "/api/bot/report", body.dump());
+    QueueBackendRequest("POST", "/api/bot/report", JsonBody(body));
 }
 static unsigned long long CurrentUnixMilliseconds() {
     FILETIME value; GetSystemTimeAsFileTime(&value);
@@ -806,7 +807,7 @@ void SendWarStart(const std::string &ownGroup, const std::string &red, const std
     const auto text = [](const std::string &value) { return GameChatToUtf8(value.c_str()); };
     const json body = {{"hwid", g_myHWID}, {"playerName", text(g_szNickName)}, {"ownGroup", text(ownGroup)},
         {"redName", text(red)}, {"blueName", text(blue)}, {"zone", zone}, {"warId", warId}};
-    QueueBackendRequest("POST", "/api/war/start", body.dump());
+    QueueBackendRequest("POST", "/api/war/start", JsonBody(body));
 }
 
 // 13. GZ sonucu (kill list) - "gz sonucl.txt" dosyasindan okunan metni Discord zonewar kanalina embed olarak yolla
@@ -847,7 +848,7 @@ void SendKillList(const char *redBox, const char *blueBox, const char *redName, 
     for(auto it = body.begin(); it != body.end(); ++it) {
         if(it.value().is_string()) { const std::string raw = it.value().get<std::string>(); it.value() = GameChatToUtf8(raw.c_str()); }
     }
-    if(ClientReplay().enabled) { ClientReplay().warResults.push_back(body.dump()); return; }
+    if(ClientReplay().enabled) { ClientReplay().warResults.push_back(JsonBody(body)); return; }
     DurableResults &outbox = WarOutbox();
     if(!outbox.Enqueue(body, ClientOptions().resultQueueLimit)) {
         Log("[OUTBOX] Result could not be persisted: %s", outbox.Error().c_str()); return;
@@ -866,7 +867,7 @@ std::string GetAutoStatusJson() {
     j["nickname"] = GameChatToUtf8(g_szNickName ? g_szNickName : "");
     j["automation"] = DescribeAutomation();
     j["backend"] = DescribeBackend();
-    return j.dump();
+    return JsonBody(j);
 }
 
 std::string GetLogsJson(int limit) {
@@ -897,7 +898,7 @@ std::string GetSettingsJson() {
     j["server"] = host;
     j["port"] = port;
     j["backendUrl"] = backend;
-    return j.dump();
+    return JsonBody(j);
 }
 
 // Runs on the game thread. The backend address can only be changed on this machine.

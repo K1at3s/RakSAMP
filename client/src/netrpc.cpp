@@ -575,7 +575,7 @@ void OnGmVipsResult(const char *szInfo)
 						if(strncmp(lLow, "vip ", 4)==0){ memmove(szLevel, szLevel+4, strlen(szLevel+4)+1); for(int i=0; szLevel[i]&&i<31;i++) lLow[i]=(szLevel[i]>='A'&&szLevel[i]<='Z')?szLevel[i]+32:szLevel[i]; }
 						const char *known[]={"diamond","gold","silver","platinum","bronze"}; const char *knownOrig[]={"Diamond","Gold","Silver","Platinum","Bronze"};
 						for(int v=0;v<5;v++) if(strstr(lLow, known[v])){ strncpy_s(szLevel, sizeof(szLevel), knownOrig[v], sizeof(szLevel)-1); break; } }
-					if(szLevel[0] && szExp[0]) sprintf_s(szVip, sizeof(szVip), "%s (%s)", szLevel, szExp);
+					if(szLevel[0] && szExp[0]) _snprintf_s(szVip, sizeof(szVip), _TRUNCATE, "%s (%s)", szLevel, szExp);
 					else if(szLevel[0]) strncpy_s(szVip, sizeof(szVip), szLevel, sizeof(szVip)-1);
 				} else {
 					int k = 0;
@@ -636,7 +636,7 @@ void OnGmSend()
 				{"lastActive", g_gmRows[i].szLast}
 			});
 		}
-		QueueBackendRequest("POST", "/api/gmembers/sheet", j.dump(), [](const BackendResponse &res) {
+		QueueBackendRequest("POST", "/api/gmembers/sheet", JsonBody(j), [](const BackendResponse &res) {
 			Log("[BACKEND] POST %s completed (HTTP %d).", "/api/gmembers/sheet", res ? res->status : 0);
 		});
 	}
@@ -667,7 +667,7 @@ void SendGmembersPartial()
 				{"lastActive", g_gmRows[i].szLast}
 			});
 		}
-		QueueBackendRequest("POST", "/api/gmembers/sheet", j.dump());
+		QueueBackendRequest("POST", "/api/gmembers/sheet", JsonBody(j));
 	}
 	catch(...){}
 }
@@ -740,7 +740,7 @@ void ProcessGmembers()
 			g_gstatsRequesterId = "";
 			g_gstatsSentFirst = false;
 			char szCmd[80];
-			sprintf_s(szCmd, sizeof(szCmd), "/astats %s", g_gmRows[g_gmAstatsIdx].szName);
+			_snprintf_s(szCmd, sizeof(szCmd), _TRUNCATE, "/astats %s", g_gmRows[g_gmAstatsIdx].szName);
 			Log("[GM] astats %d/%d: %s", g_gmAstatsIdx + 1, g_gmCount, g_gmRows[g_gmAstatsIdx].szName);
 			sendServerCommand(szCmd);
 			g_gmPhaseAt = dwNow;
@@ -1321,7 +1321,7 @@ static void SendAdminLog(const char *admin, const char *target, long long target
 			{"durationMin", durationMin},
 			{"reason", reason ? reason : ""}
 		};
-		QueueBackendRequest("POST", "/api/adminlog", body.dump(), [](const BackendResponse &res) {
+		QueueBackendRequest("POST", "/api/adminlog", JsonBody(body), [](const BackendResponse &res) {
 			Log("[BACKEND] POST %s completed (HTTP %d).", "/api/adminlog", res ? res->status : 0);
 		});
 	}
@@ -1357,7 +1357,7 @@ static void SendGroupLog(const char *actor, long long actorAcc,
 			{"oldRank", oldRank ? oldRank : ""},
 			{"newRank", newRank ? newRank : ""}
 		};
-		QueueBackendRequest("POST", "/api/grouplog", body.dump(), [](const BackendResponse &res) {
+		QueueBackendRequest("POST", "/api/grouplog", JsonBody(body), [](const BackendResponse &res) {
 			Log("[BACKEND] POST %s completed (HTTP %d).", "/api/grouplog", res ? res->status : 0);
 		});
 	}
@@ -1446,7 +1446,7 @@ void StartPm(const char *target, const char *message, const char *discordUser, c
 				{"targetName", g_pmName[0] ? g_pmName : target},
 				{"message", message}
 			};
-			QueueBackendRequest("POST", "/api/pm/sent", body.dump());
+			QueueBackendRequest("POST", "/api/pm/sent", JsonBody(body));
 		}
 		catch(...) {}
 	}
@@ -1475,7 +1475,7 @@ static void PushLastGroupLog(const char *reason)
 			{"newRank", g_lastGlogNew},
 			{"reason", reason ? reason : ""}
 		};
-		QueueBackendRequest("POST", "/api/grouppost", body.dump(), [](const BackendResponse &res) {
+		QueueBackendRequest("POST", "/api/grouppost", JsonBody(body), [](const BackendResponse &res) {
 			Log("[BACKEND] POST %s completed (HTTP %d).", "/api/grouppost", res ? res->status : 0);
 		});
 	}
@@ -1941,7 +1941,7 @@ static void ProcessAlogAstatsQueue()
 	g_alogAstatsIdx = iNext;
 	g_alogAstatsReqTime = dwNow;
 	char szCmd[64];
-	sprintf_s(szCmd, sizeof(szCmd), "/astats %s", g_alogAstatsId);
+	_snprintf_s(szCmd, sizeof(szCmd), _TRUNCATE, "/astats %s", g_alogAstatsId);
 	Log("[ALOG] /astats %s gonderiliyor (isim cozumu).", g_alogAstatsId);
 	sendServerCommand(szCmd);
 }
@@ -2205,7 +2205,7 @@ static void QueryAdminLogSummary(const char *q)
 	try
 	{
 		json body = {{"hwid", g_myHWID}, {"q", q}};
-		QueueBackendRequest("POST", "/api/alog", body.dump(), [](const BackendResponse &res) {
+		QueueBackendRequest("POST", "/api/alog", JsonBody(body), [](const BackendResponse &res) {
 		if(res && res->status == 200)
 		{
 			// Backend {"success":bool,"summary"|"message"} doner; ham JSON degil
@@ -2263,7 +2263,7 @@ static void SyncPlayerCacheToDb()
 	try
 	{
 		json body = {{"players", arr}};
-		QueueBackendRequest("POST", "/api/player/cache", body.dump(), [](const BackendResponse &res) {
+		QueueBackendRequest("POST", "/api/player/cache", JsonBody(body), [](const BackendResponse &res) {
 			Log("[BACKEND] POST %s completed (HTTP %d).", "/api/player/cache", res ? res->status : 0);
 		});
 	}
@@ -2356,7 +2356,7 @@ static void SyncGroupColorsToDb()
 	try
 	{
 		json body = {{"groups", arr}};
-		QueueBackendRequest("POST", "/api/groups", body.dump(), [](const BackendResponse &res) {
+		QueueBackendRequest("POST", "/api/groups", JsonBody(body), [](const BackendResponse &res) {
 			Log("[BACKEND] POST %s completed (HTTP %d).", "/api/groups", res ? res->status : 0);
 		});
 	}
@@ -2412,7 +2412,7 @@ static void SyncBotStatusToDb()
 			body["gzt"] = g_gztOn ? 1 : 0;
 			body["zgrp"] = g_zgrpAuto ? 1 : 0;
 		}
-		QueueBackendRequest("POST", "/api/bot/status", body.dump(), [](const BackendResponse &res) {
+		QueueBackendRequest("POST", "/api/bot/status", JsonBody(body), [](const BackendResponse &res) {
 			Log("[BACKEND] POST %s completed (HTTP %d).", "/api/bot/status", res ? res->status : 0);
 		});
 	}
@@ -2550,7 +2550,7 @@ void FinishGroleListAndPost()
 			{"hwid", g_groleListHwid},
 			{"members", g_groleListMembers}
 		};
-		QueueBackendRequest("POST", "/api/grole/list", body.dump(), [](const BackendResponse &res) {
+		QueueBackendRequest("POST", "/api/grole/list", JsonBody(body), [](const BackendResponse &res) {
 			Log("[BACKEND] POST %s completed (HTTP %d).", "/api/grole/list", res ? res->status : 0);
 		});
 	}catch(...){}
@@ -2587,7 +2587,7 @@ void FinishGrankListAndPost()
 			{"hwid", g_grankListHwid},
 			{"members", g_grankListMembers}
 		};
-		QueueBackendRequest("POST", "/api/grank/list", body.dump(), [](const BackendResponse &res) {
+		QueueBackendRequest("POST", "/api/grank/list", JsonBody(body), [](const BackendResponse &res) {
 			Log("[BACKEND] POST %s completed (HTTP %d).", "/api/grank/list", res ? res->status : 0);
 		});
 	}catch(...){}
@@ -2639,7 +2639,7 @@ void FinishGkickListAndPost()
 			{"hwid", g_gkickListHwid},
 			{"members", g_gkickListMembers}
 		};
-		QueueBackendRequest("POST", "/api/gkick/list", body.dump(), [](const BackendResponse &res) {
+		QueueBackendRequest("POST", "/api/gkick/list", JsonBody(body), [](const BackendResponse &res) {
 			Log("[BACKEND] POST %s completed (HTTP %d).", "/api/gkick/list", res ? res->status : 0);
 		});
 	}catch(...){}
@@ -3128,7 +3128,7 @@ static void ZtkGotoZone(int zid)
 	float fCX = (g_zoneMinX[zid] + g_zoneMaxX[zid]) / 2.0f;
 	float fCY = (g_zoneMinY[zid] + g_zoneMaxY[zid]) / 2.0f;
 	char szCmd[128];
-	sprintf_s(szCmd, sizeof(szCmd), "/pos %.2f %.2f %.2f", fCX, fCY, ZGO_TELEPORT_Z);
+	_snprintf_s(szCmd, sizeof(szCmd), _TRUNCATE, "/pos %.2f %.2f %.2f", fCX, fCY, ZGO_TELEPORT_Z);
 	sendServerCommand(szCmd);
 }
 
@@ -3348,7 +3348,7 @@ static void GangZoneScanNext()
 		SyncGroupColorsToDb();
 
 		char szCmd[128];
-		sprintf_s(szCmd, sizeof(szCmd), "/pos %.2f %.2f %.2f",
+		_snprintf_s(szCmd, sizeof(szCmd), _TRUNCATE, "/pos %.2f %.2f %.2f",
 			g_zoneScanReturnPos[0], g_zoneScanReturnPos[1], g_zoneScanReturnPos[2]);
 		sendServerCommand(szCmd);
 		// Tag'ler /groups + /gstats ile YALNIZCA ?zgrp / ?tagscan (elle) ile ogrenilir;
@@ -3399,7 +3399,7 @@ static void GangZoneScanGo(int iZone)
 	float fCenterX = (g_zoneMinX[iZone] + g_zoneMaxX[iZone]) / 2.0f;
 	float fCenterY = (g_zoneMinY[iZone] + g_zoneMaxY[iZone]) / 2.0f;
 	char szCmd[128];
-	sprintf_s(szCmd, sizeof(szCmd), "/pos %.2f %.2f %.2f", fCenterX, fCenterY, ZGO_TELEPORT_Z);
+	_snprintf_s(szCmd, sizeof(szCmd), _TRUNCATE, "/pos %.2f %.2f %.2f", fCenterX, fCenterY, ZGO_TELEPORT_Z);
 	// 1. faz: teleport. Sunucu konumu işleyene kadar /gzinfo GÖNDERİLMEZ -
 	// ayni anda giderse cevap eski konumun zone'unu dondurur (stale zinciri).
 	g_zoneScanWaitingTeleport = true;
@@ -3782,7 +3782,7 @@ void ServerJoin(RPCParameters *rpcParams)
 	BYTE bIsNPC = 0;
 	if(!bsData.Read(bIsNPC)) return;
 	if(!bsData.Read(byteNameLen)) return;
-	if(byteNameLen > 20) return;
+	if(byteNameLen >= sizeof(playerInfo[0].szPlayerName)) return;
 	if(!bsData.Read(szPlayerName,byteNameLen)) return;
 	szPlayerName[byteNameLen] = '\0';
 	
@@ -3790,7 +3790,7 @@ void ServerJoin(RPCParameters *rpcParams)
 
 	playerInfo[playerId].iIsConnected = 1;
 	playerInfo[playerId].byteIsNPC = bIsNPC;
-	strcpy((char *)playerInfo[playerId].szPlayerName, szPlayerName);
+	strcpy_s(playerInfo[playerId].szPlayerName, sizeof(playerInfo[playerId].szPlayerName), szPlayerName);
 
 	// Zone war aktifken GRUP UYESI bir oyuncu baglanirsa gruba gz2 bildirimi at.
 	// (g_knownGroupMembers: kendi grubumuzun sohbetinde gorulen uyeler - botun grubu.
@@ -3833,7 +3833,7 @@ void ServerQuit(RPCParameters *rpcParams)
 	memset(&g_playerCache[playerId], 0, sizeof(g_playerCache[0]));
     g_playerCache[playerId].dLoss = -1.0; g_playerCache[playerId].iFps = g_playerCache[playerId].iPing = -1; // cikis yapan slotun cachei temizlenir (bayat isim kalmasin)
 	//Log("***[QUIT:%d] (%d) %s", byteReason, playerId, playerInfo[playerId].szPlayerName);
-	memset(playerInfo[playerId].szPlayerName, 0, 20);	
+	memset(playerInfo[playerId].szPlayerName, 0, sizeof(playerInfo[playerId].szPlayerName));
 }
 
 void InitGame(RPCParameters *rpcParams)
@@ -3914,13 +3914,13 @@ void InitGame(RPCParameters *rpcParams)
 	char szTitle[64];
 	if(settings.iConsole)
 	{
-		sprintf(szTitle, "%s (%d) - %.16s - RakSAMP %s", g_szNickName, g_myPlayerID, g_szHostName, RAKSAMP_VERSION);
+		_snprintf_s(szTitle, sizeof(szTitle), _TRUNCATE, "%s (%d) - %.16s - RakSAMP %s", g_szNickName, g_myPlayerID, g_szHostName, RAKSAMP_VERSION);
 		SetConsoleTitle(szTitle);
 		Log("Connected to %.64s\n", g_szHostName);
 	}
 	else
 	{
-		sprintf(szTitle, "%s (%d) - RakSAMP %s", g_szNickName, g_myPlayerID, RAKSAMP_VERSION);
+		_snprintf_s(szTitle, sizeof(szTitle), _TRUNCATE, "%s (%d) - RakSAMP %s", g_szNickName, g_myPlayerID, RAKSAMP_VERSION);
 		SetWindowText(hwnd, szTitle);
 		Log("Connected to %.64s", g_szHostName);
 	}
@@ -4277,7 +4277,7 @@ void ClientMessage(RPCParameters *rpcParams)
 			if(pD && pDE){ const char *pS = pD + 10; while(*pS == ' ') pS++; size_t n = (size_t)(pDE - pS); if(n > 15) n = 15; memcpy(szDist, pS, n); szDist[n] = 0; }
 			if(szKiller[0])
 			{
-				sprintf_s(g_zwFirstBlood, sizeof(g_zwFirstBlood), "%s (Weapon: %s) (Distance: %sm)", szKiller, szWpn, szDist);
+				_snprintf_s(g_zwFirstBlood, sizeof(g_zwFirstBlood), _TRUNCATE, "%s (Weapon: %s) (Distance: %sm)", szKiller, szWpn, szDist);
 				Log("[KILLLIST] First Blood: %s", g_zwFirstBlood);
 			}
 		}
@@ -4918,7 +4918,7 @@ g_bridgeSuppressEcho++;
 					{"reply", pMsg},
 					{"author", szPmName}
 				};
-				QueueBackendRequest("POST", "/api/pm/reply", body.dump());
+				QueueBackendRequest("POST", "/api/pm/reply", JsonBody(body));
 			}
 			catch(...) {}
 		}
@@ -5037,7 +5037,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 							{"reply", pGroupMsg},
 							{"author", pPmName}
 						};
-						QueueBackendRequest("POST", "/api/pm/reply", body.dump());
+						QueueBackendRequest("POST", "/api/pm/reply", JsonBody(body));
 					}
 					catch(...) {}
 				}
@@ -5591,7 +5591,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 				try
 				{
 					json body = {{"name", g_szNickName}, {"data", json::object()}, {"groupName", ""}};
-					QueueBackendRequest("POST", "/api/bot/status", body.dump());
+					QueueBackendRequest("POST", "/api/bot/status", JsonBody(body));
 				}
 				catch(...) {}
 				// Tek seferlik ogrenme: /gstats (bos submit -> kendi grubu), faz 2 isler.
@@ -5867,7 +5867,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 					float fCenterX = (g_zoneMinX[iZone] + g_zoneMaxX[iZone]) / 2.0f;
 					float fCenterY = (g_zoneMinY[iZone] + g_zoneMaxY[iZone]) / 2.0f;
 					char szCmd[128];
-					sprintf_s(szCmd, sizeof(szCmd), "/pos %.2f %.2f %.2f", fCenterX, fCenterY, ZGO_TELEPORT_Z);
+					_snprintf_s(szCmd, sizeof(szCmd), _TRUNCATE, "/pos %.2f %.2f %.2f", fCenterX, fCenterY, ZGO_TELEPORT_Z);
 					Log("[ZGO] ?zgo %s -> zone #%d merkezine isinlaniliyor (%s), 40 sn beklenip donulecek.", pArg, iZone, szCmd);
 
 					g_zgoActive = true;
@@ -5890,7 +5890,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 					StartFlashScan();
 					g_bridgeSuppressEcho++;
 					char szMsg[160];
-					sprintf_s(szMsg, sizeof(szMsg),
+					_snprintf_s(szMsg, sizeof(szMsg), _TRUNCATE,
 						LM("!%s icin zon taraniyor, ~30 sn sonra ?zgo %s tekrar dene.",
 						   "!Scanning zones for %s, retry ?zgo %s in ~30 sec."), pArg, pArg);
 					sendChat(szMsg);
@@ -5947,7 +5947,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 						float fCenterX = (g_zoneMinX[iZone] + g_zoneMaxX[iZone]) / 2.0f;
 						float fCenterY = (g_zoneMinY[iZone] + g_zoneMaxY[iZone]) / 2.0f;
 						char szCmd[128];
-						sprintf_s(szCmd, sizeof(szCmd), "/pos %.2f %.2f %.2f", fCenterX, fCenterY, ZGO_TELEPORT_Z);
+						_snprintf_s(szCmd, sizeof(szCmd), _TRUNCATE, "/pos %.2f %.2f %.2f", fCenterX, fCenterY, ZGO_TELEPORT_Z);
 						Log("[ZONE] %s -> zone #%d, /pos gonderildi + /gz.", pA, iZone);
 						sendServerCommand(szCmd);
 					}
@@ -6506,7 +6506,7 @@ void SetCheckpoint(RPCParameters *rpcParams)
 
 	char SetCheckpointAlert[256];
 	sprintf_s(SetCheckpointAlert, 256, "[CP] Checkpoint set to %.2f %.2f %.2f position. (size: %.2f)", settings.CurrentCheckpoint.fPosition[0], settings.CurrentCheckpoint.fPosition[1], settings.CurrentCheckpoint.fPosition[2], settings.CurrentCheckpoint.fSize);
-	Log(SetCheckpointAlert);
+	Log("%s", SetCheckpointAlert);
 }
 
 void DisableCheckpoint(RPCParameters *rpcParams)
@@ -6537,7 +6537,7 @@ void Pickup(RPCParameters *rpcParams)
 	{
 		char szCreatePickupAlert[256];
 		sprintf_s(szCreatePickupAlert, sizeof(szCreatePickupAlert), "[CREATEPICKUP] ID: %d | Model: %d | Type: %d | X: %.2f | Y: %.2f | Z: %.2f", PickupID, Pickup.iModel, Pickup.iType, Pickup.fX, Pickup.fY, Pickup.fZ);
-		Log(szCreatePickupAlert);
+		Log("%s", szCreatePickupAlert);
 	}
 }
 
@@ -7091,7 +7091,7 @@ void ScrDialogBox(RPCParameters *rpcParams)
 			if(!sampDialog.iIsActive)
 			{
 				sampDialog.iIsActive = 1;
-				hDlgThread = CreateThread(NULL, 0, DialogBoxThread, NULL, 0, NULL);
+				if(!ClientReplay().enabled) hDlgThread = CreateThread(NULL, 0, DialogBoxThread, NULL, 0, NULL);
 			}
 		break;
 
@@ -7336,6 +7336,8 @@ void ScrAddGangZone(RPCParameters *rpcParams)
 	if(!bsData.Read(usZoneId) || !bsData.Read(fMinX) || !bsData.Read(fMinY) || !bsData.Read(fMaxX) || !bsData.Read(fMaxY))
 		return;
 	if(!bsData.Read(uiColor)) return; // atilir
+	const float edges[] = { fMinX, fMinY, fMaxX, fMaxY };
+	for(float edge : edges) if(!(edge >= -20000.0f && edge <= 20000.0f)) return; // the map ends at 3000; also refuses NaN
 
 	if(usZoneId < MAX_GANG_ZONES)
 	{
@@ -7408,7 +7410,7 @@ void ScrStopFlashGangZone(RPCParameters *rpcParams)
 	RakNet::BitStream bsData((unsigned char *)Data,(iBitLength+7)/8,false);
 	bsData.SetWriteOffset(iBitLength);
 	unsigned short usZoneId = 0;
-	if(bsData.Read(usZoneId))
+	if(bsData.Read(usZoneId) && usZoneId < MAX_GANG_ZONES)
 	{
 		g_zoneFlash[usZoneId] = false;
 		Log("[GANGZONE:STOPFLASH] id=%u", usZoneId);
@@ -7517,8 +7519,8 @@ void ScrCreateObject(RPCParameters *rpcParams)
 	if(settings.uiObjectsLogging != 0)
 	{
 		char szCreateObjectAlert[256];
-		sprintf_s(szCreateObjectAlert, sizeof(szCreateObjectAlert), "[OBJECT] %d, %d, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.2f", ObjectID, ModelID, vecPos[0], vecPos[1], vecPos[2], vecRot[0], vecRot[1], vecRot[2], fDrawDistance);
-		Log(szCreateObjectAlert);
+		_snprintf_s(szCreateObjectAlert, sizeof(szCreateObjectAlert), _TRUNCATE, "[OBJECT] %d, %d, %.3f, %.3f, %.3f, %.3f, %.3f, %.3f, %.2f", ObjectID, ModelID, vecPos[0], vecPos[1], vecPos[2], vecRot[0], vecRot[1], vecRot[2], fDrawDistance);
+		Log("%s", szCreateObjectAlert);
 	}
 }
 
@@ -7555,8 +7557,8 @@ void ScrCreate3DTextLabel(RPCParameters *rpcParams)
 	if(settings.uiTextLabelsLogging != 0)
 	{
 		char szCreate3DTextLabelAlert[256];
-		sprintf_s(szCreate3DTextLabelAlert, sizeof(szCreate3DTextLabelAlert), "[TEXTLABEL] %d - %s (%X, %.3f, %.3f, %.3f, %.2f, %i, %d, %d)", ID, Text, dwColor, vecPos[0], vecPos[1], vecPos[2], DrawDistance, UseLOS, PlayerID, VehicleID);
-		Log(szCreate3DTextLabelAlert);
+		_snprintf_s(szCreate3DTextLabelAlert, sizeof(szCreate3DTextLabelAlert), _TRUNCATE, "[TEXTLABEL] %d - %s (%X, %.3f, %.3f, %.3f, %.2f, %i, %d, %d)", ID, Text, dwColor, vecPos[0], vecPos[1], vecPos[2], DrawDistance, UseLOS, PlayerID, VehicleID);
+		Log("%s", szCreate3DTextLabelAlert);
 	}
 }
 
@@ -8008,7 +8010,7 @@ void FinalizeKillList()
 
 		// E1 gibi hizali satir: "%-16s %4s %4s %4s %6s"
 		char szRow[96];
-		sprintf_s(szRow, sizeof(szRow), "%-16s %4s %4s %4s %6s", szName, szK, szA, szD, szDmg);
+		_snprintf_s(szRow, sizeof(szRow), _TRUNCATE, "%-16s %4s %4s %4s %6s", szName, szK, szA, szD, szDmg);
 
 		// Toplamlar + MVP/feeder istatistikleri (iki takim birlikte)
 		int iK = atoi(szK), iA = atoi(szA), iD = atoi(szD), iDmg = atoi(szDmg);
@@ -8175,7 +8177,7 @@ void FinalizeKillList()
 			const char *pWn = szWeaponNames[aTop[i]];
 			if(!pWn || !pWn[0]) pWn = "?";
 			char szOne[80];
-			sprintf_s(szOne, sizeof(szOne), "%s x%d", pWn, aCnt[aTop[i]]);
+			_snprintf_s(szOne, sizeof(szOne), _TRUNCATE, "%s x%d", pWn, aCnt[aTop[i]]);
 			if(i) strcat_s(szTopWeapons, sizeof(szTopWeapons), ", ");
 			strcat_s(szTopWeapons, sizeof(szTopWeapons), szOne);
 		}
@@ -9248,7 +9250,7 @@ void ProcessZgoReturn()
 	ResumeZoneScanAfterSnip();
 
 	char szCmd[128];
-	sprintf_s(szCmd, sizeof(szCmd), "/pos %.2f %.2f %.2f", g_zgoReturnPos[0], g_zgoReturnPos[1], g_zgoReturnPos[2]);
+	_snprintf_s(szCmd, sizeof(szCmd), _TRUNCATE, "/pos %.2f %.2f %.2f", g_zgoReturnPos[0], g_zgoReturnPos[1], g_zgoReturnPos[2]);
 	Log("[ZGO] Bekleme suresi doldu, eski pozisyona donuluyor (%s).", szCmd);
 	sendServerCommand(szCmd);
 

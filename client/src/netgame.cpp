@@ -65,7 +65,7 @@ void Packet_ConnectionSucceeded(Packet *p, RakClientInterface *pRakClient)
 
 	g_myPlayerID = myPlayerID;
 	playerInfo[myPlayerID].iIsConnected = 1;
-	strcpy(playerInfo[myPlayerID].szPlayerName, g_szNickName);
+	strncpy_s(playerInfo[myPlayerID].szPlayerName, sizeof(playerInfo[0].szPlayerName), g_szNickName, _TRUNCATE);
 
 
 	settings.uiChallange = uiChallenge;

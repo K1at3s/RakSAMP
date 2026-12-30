@@ -27,6 +27,9 @@ try {
         & (Join-Path $root 'client/tests/obj/runtime-replay/RuntimeReplayTests.exe') $check
         if ($LASTEXITCODE -ne 0) { throw "Check failed: $check" }
     }
+    # Damaged server packets, chat text, commands and backend answers; the sequence is fixed by the seed.
+    & (Join-Path $root 'client/tests/obj/runtime-replay/RuntimeReplayTests.exe') --hostile 20 1
+    if ($LASTEXITCODE -ne 0) { throw 'Broken-data check failed' }
     if ($StressSeconds -gt 0) {
         & (Join-Path $root 'client/tests/obj/stress/RuntimeStressTests.exe') $StressSeconds
         if ($LASTEXITCODE -ne 0) { throw 'Runtime stress test failed' }

@@ -18,6 +18,8 @@
 
 ### Düzeltmeler
 - **Uzun mesaj botu kapatıyordu**: gruptan uzun bir `?astats`, Discord köprüsünden veya `/pm` ile uzun bir mesaj süreci sonlandırıyordu. Metin artık kırpılıyor.
+- **Bozuk karakterli mesaj botu kapatabiliyordu**: `?welcomemsg`, `?w`, `?gm` veya `?guildid` içindeki geçersiz bir karakter süreci sonlandırıyordu. `?gst` sonucunda uzun diyalog metni ve sunucudan gelen geçersiz zone numarası da belleği taşırabiliyordu.
+- 20 karakterlik oyuncu adları skor güncellenince bozuluyordu.
 - "Bad nickname" reddi her seferinde ismi uzatıp belleği taşırıyordu.
 - Aynı anda ilk kez açılan client'lar farklı cihaz anahtarı üretebiliyordu.
 
@@ -42,6 +44,8 @@
 
 ### Fixes
 - **Long messages stopped the bot**: a long `?astats` in group chat, or a long message through the Discord bridge or `/pm`, ended the process. The text is now cut.
+- **A message with broken characters could stop the bot**: an invalid character in `?welcomemsg`, `?w`, `?gm` or `?guildid` ended the process. A long dialog after `?gst` and an invalid zone number from the server could also overflow memory.
+- Player names of 20 characters were damaged when the score changed.
 - Every "bad nickname" rejection made the name longer until it overflowed its buffer.
 - Clients started together for the first time could create different device keys.
 

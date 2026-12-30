@@ -249,8 +249,10 @@ static int SessionCheck() {
     TerminateProcess(GetCurrentProcess(), 0); // the static HTTP queue outlives main
     return 0;
 }
+#include "HostileDataCheck.inc"
 int main(int argc, char **argv) {
     InstallCrtGuard();
+    if(argc > 1 && std::string(argv[1]) == "--hostile") return HostileDataCheck(argc > 2 ? atoi(argv[2]) : 20, argc > 3 ? (unsigned)atoi(argv[3]) : 1);
     if(argc > 1 && std::string(argv[1]) == "--session") return SessionCheck();
     if(argc > 1 && std::string(argv[1]) == "--panels") return PanelCheck();
     if(argc > 1 && std::string(argv[1]) == "--settings") return SettingsCheck();

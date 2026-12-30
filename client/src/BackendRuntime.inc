@@ -13,7 +13,7 @@ void ProcessDurableResults() {
     const json body = *front;
     // An old bot's payload is never relabelled with a new HWID or group.
     if(body.value("hwid", "") != g_myHWID) { Log("[OUTBOX] HWID mismatch; record preserved."); return; }
-    QueueBackendRequest("POST", "/api/killlist", body.dump(), [body](const BackendResponse &response) {
+    QueueBackendRequest("POST", "/api/killlist", JsonBody(body), [body](const BackendResponse &response) {
         bool delivered = false;
         try { delivered = response && response->status == 200 && json::parse(response->body).value("success", false); } catch(...) {}
         if(delivered) {

@@ -264,7 +264,7 @@ struct stPlayerInfo
 	int iIsConnected;
 	int iIsStreamedIn;
 	int iGotMarkersPos;
-	char szPlayerName[20];
+	char szPlayerName[25]; // SA-MP names have up to 24 characters
 	int iScore;
 	DWORD dwPing;
 	int iAreWeInAVehicle;

@@ -66,9 +66,10 @@ int RCONReceiveLoop()
 	memset(buf, 0, sizeof(buf));
 	while(1)
 	{
-		recvlen = recvfrom(settings.RCONSocket, buf, 1024, 0, (struct sockaddr *)&client, &iFromLen);
+		recvlen = recvfrom(settings.RCONSocket, buf, sizeof(buf) - 1, 0, (struct sockaddr *)&client, &iFromLen);
 		if(recvlen > 0)
 		{
+			buf[recvlen] = 0;
 			if(buf[10] == 0x78)
 			{
 				char szResp[1024];
@@ -76,7 +77,7 @@ int RCONReceiveLoop()
 				unsigned short usRespLen = (unsigned short)buf[11];
 				char *pszResponse = &buf[13];
 				char *pszResponseBackup = pszResponse;
-				if(pszResponse && usRespLen <= 1024)
+				if(pszResponse && usRespLen < sizeof(szResp))
 				{
 					while(*pszResponseBackup)
 					{
@@ -87,7 +88,7 @@ int RCONReceiveLoop()
 
 					strncpy(szResp, pszResponse, usRespLen);
 					szResp[usRespLen] = 0;
-					Log(szResp);
+					Log("%s", szResp);
 				}
 			}
 		}

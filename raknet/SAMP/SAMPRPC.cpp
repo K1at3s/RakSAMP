@@ -447,7 +447,7 @@ int HandleCapturedDialog(int wDialogID, const char* szTitle, const char* szInfo)
             sprintf_s(szPing, sizeof(szPing), "%d", iPing);
             if (iPing < 0) strcpy(szPing, "--");
             if (dFps < 0.0) strcpy(szFps, "--");
-            sprintf_s(szResult, sizeof(szResult), PlayerStatsMessage(g_langTurkish),
+            _snprintf_s(szResult, sizeof(szResult), _TRUNCATE, PlayerStatsMessage(g_langTurkish),
                 pPlName, dLoss, szFps, szPing);
         }
         else {
@@ -613,7 +613,7 @@ int HandleCapturedDialog(int wDialogID, const char* szTitle, const char* szInfo)
         } else {
             Log("[GST] Zone bilgisi bulunamadi, ham veri g?nderiliyor.");
             char szRaw[256];
-            sprintf_s(szRaw, "!%s", pszInfo);
+            _snprintf_s(szRaw, sizeof(szRaw), _TRUNCATE, "!%s", pszInfo); // a dialog can be much longer than one message
             sendChat(szRaw);
         }
         g_bridgeSuppressEcho--;

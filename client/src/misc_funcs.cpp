@@ -5,6 +5,7 @@
 #include "main.h"
 #include "ReplayHooks.h"
 #include "Security.h"
+#include "GameText.h"
 
 extern PLAYER_SPAWN_INFO SpawnInfo;
 extern int iDrunkLevel, iMoney, iLocalPlayerSkin;
@@ -253,40 +254,12 @@ static bool IsValidUtf8(const char *s)
 void SmartToUtf8(const char *in, char *out, int outSz)
 {
 	if(!in || !out || outSz <= 0) return;
-	if(IsValidUtf8(in)) { strncpy_s(out, outSz, in, outSz - 1); return; }
-	// Karisik encoding: gecerli UTF-8 dizileri aynen gecer, diger baytlar cp1254'ten cevrilir.
-	// (oyun cp1254 + DB/Discord UTF-8 ayni bufferda olabilir; tek tip varsayim bozuyordu)
-	int oi = 0;
-	int n = (int)strlen(in);
-	for(int i = 0; i < n && oi < outSz - 1;)
-	{
-		unsigned char c = (unsigned char)in[i];
-		int len = 0;
-		if(c < 0x80) len = 1;
-		else if((c & 0xE0) == 0xC0) len = 2;
-		else if((c & 0xF0) == 0xE0) len = 3;
-		else if((c & 0xF8) == 0xF0) len = 4;
-		bool ok = (len > 1 && i + len <= n);
-		for(int j = 1; ok && j < len; j++)
-			if(((unsigned char)in[i+j] & 0xC0) != 0x80) ok = false;
-		if(ok)
-		{
-			for(int j = 0; j < len && oi < outSz - 1; j++) out[oi++] = in[i+j];
-			i += len;
-		}
-		else
-		{
-			wchar_t w = 0;
-			if(MultiByteToWideChar(1254, 0, in + i, 1, &w, 1) == 1)
-			{
-				char tmp[4] = {0};
-				int ul = WideCharToMultiByte(CP_UTF8, 0, &w, 1, tmp, sizeof(tmp), NULL, NULL);
-				for(int j = 0; j < ul && oi < outSz - 1; j++) out[oi++] = tmp[j];
-			}
-			i++;
-		}
-	}
-	out[oi] = 0;
+	// The game sends cp1254 and Discord/the database UTF-8, sometimes in the same text.
+	const std::string text = GameChatToUtf8(in);
+	size_t length = text.size();
+	if(length >= (size_t)outSz) for(length = outSz - 1; length && ((unsigned char)text[length] & 0xC0) == 0x80;) length--; // never cut a character in half
+	memcpy(out, text.data(), length);
+	out[length] = 0;
 }
 
 void SmartToCp1254(const char *in, char *out, int outSz)
