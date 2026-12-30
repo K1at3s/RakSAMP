@@ -23,7 +23,7 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "Replay failed: $fixture" }
         }
     }
-    foreach ($check in @('--backend-api', '--settings', '--session')) {
+    foreach ($check in @('--backend-api', '--settings', '--session', '--panels')) {
         & (Join-Path $root 'client/tests/obj/runtime-replay/RuntimeReplayTests.exe') $check
         if ($LASTEXITCODE -ne 0) { throw "Check failed: $check" }
     }

@@ -31,6 +31,13 @@ bool UiTeleportName(int index, char *out, int cap, int *settingsId);
 void UiUseTeleport(int settingsId);
 void UiRunCommand(const char *command);
 int  UiAutomationInfo(char *out, int cap); // 0=idle,1=active,2=waiting,3=error
+bool UiWarInfo(char *title, int cap, int *remaining); // true while a war runs; seconds left, -1 = unknown
+void UiWatchLists(bool zones, bool members);          // lists are collected only while their window is open
+int  UiZoneCount();
+bool UiZone(int index, int *id, char *owner, int cap, bool *ours, bool *flashing);
+int  UiMemberCount(bool *collecting);
+void UiCollectMembers(); // same as /gmembers on Discord: also updates the sheet
+bool UiMember(int index, int column, char *out, int cap, bool *online); // name, rank, VIP, account, last active
 void UiCancelAutomation();
 bool UiGetTimestamps();
 void UiToggleTimestamps();

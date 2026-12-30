@@ -21,6 +21,7 @@ static bool RuntimeWarMayMove();
 #include "WarResultContext.h"
 #include "GameMessages.h"
 #include "GroupLeadership.h"
+#include "UiPanels.h"
 static WarResultContext s_warResultContext;
 static DWORD s_lastWarScoreCellAt = 0;
 
@@ -135,6 +136,15 @@ static int  g_warRemainingSec = -1;         // yakalanan kalan süre (sn)
 // ba-slayarak #0'dan itibaren sýralý olu-sturulur -> gang zone ID == zone # kabul edilir.
 // RPC_ScrAddGangZone (108) geldik-ge koordinatlar buraya kaydedilir (?zgo i-gin).
 #define MAX_GANG_ZONES 2048
+// Seconds left in the running war: the captured timer first, else the fixed length. -1 = unknown.
+static int WarRemainingSeconds() {
+	const DWORD now = ClientTick();
+	if(g_warTimerTick != 0 && now - g_warTimerTick < ZONE_WAR_TOTAL_MS)
+		return g_warRemainingSec - (int)((now - g_warTimerTick) / 1000);
+	if(g_zoneWarStartTick != 0 && now - g_zoneWarStartTick < ZONE_WAR_TOTAL_MS)
+		return (int)((ZONE_WAR_TOTAL_MS - (now - g_zoneWarStartTick)) / 1000);
+	return -1;
+}
 static float g_zoneMinX[MAX_GANG_ZONES];
 static float g_zoneMinY[MAX_GANG_ZONES];
 static float g_zoneMaxX[MAX_GANG_ZONES];
@@ -5428,7 +5438,6 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 						"!War timer: OFF. Enable with ?gzt on | time: ?gzt time"));
 					return;
 				}
-				DWORD dwNow = ClientTick();
 				// Kalan sure: oncelikle yakalanan GZ timer textdraw'ina dayanir
 				// (gercek kalan sure; chat duyuru ani ile savas basi ayni degil).
 				// Yoksa baslangic tick'inden hesaplanan deger kullanilir.
@@ -5440,10 +5449,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 					sendChat((char *)LM("!Savas suresi: yok", "!War time: none"));
 					return;
 				}
-				if(g_warTimerTick != 0 && dwNow - g_warTimerTick < ZONE_WAR_TOTAL_MS)
-					iRemainingSec = g_warRemainingSec - (int)((dwNow - g_warTimerTick) / 1000);
-				else if(g_zoneWarStartTick != 0 && dwNow - g_zoneWarStartTick < ZONE_WAR_TOTAL_MS)
-					iRemainingSec = (int)((ZONE_WAR_TOTAL_MS - (dwNow - g_zoneWarStartTick)) / 1000);
+				iRemainingSec = WarRemainingSeconds();
 
 				if(iRemainingSec >= 0)
 				{
@@ -9365,3 +9371,4 @@ void UnRegisterRPCs(RakClientInterface * pRakClient)
 
 
 #include "RuntimeAutomation.inc"
+#include "RuntimeUiPanels.inc"

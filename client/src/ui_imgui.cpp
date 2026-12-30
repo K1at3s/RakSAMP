@@ -383,10 +383,14 @@ static void DrawStatusCard(ImDrawList *dl, float W, const std::string &status) {
 static bool g_showRollback = false;
 static bool g_teleportOpen = false;
 static bool g_showSettings = false;
+static bool g_showZones = false;
+static bool g_showMembers = false;
 static int  g_teleportSel = -1;
 
 static void DrawTeleportWindow();
 static void DrawSettingsWindow();
+static void DrawZonesWindow();
+static void DrawMembersWindow();
 static void DrawRollbackModal();
 
 // Value of "key=..." in the snapshot; it runs until the next " key=" or " | ".
@@ -412,7 +416,8 @@ static void DrawMenuRow(ImDrawList *dl, float W) {
 
 	char fps[32];
 	sprintf_s(fps, sizeof(fps), "%.0f FPS", ImGui::GetIO().Framerate);
-	TextAt(dl, W - S(14) - ImGui::CalcTextSize(fps).x, S(44), C_MUTED, fps);
+	const float fpsX = W - S(14) - ImGui::CalcTextSize(fps).x;
+	TextAt(dl, fpsX, S(44), C_MUTED, fps);
 
 	ImGui::SetCursorPos(ImVec2(S(10), S(41)));
 	ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(S(10), S(3)));
@@ -420,8 +425,28 @@ static void DrawMenuRow(ImDrawList *dl, float W) {
 	ImGui::SameLine();
 	if(ImGui::Button(L("Işınlan", "Teleport"))) g_teleportOpen = !g_teleportOpen;
 	ImGui::SameLine();
+	if(ImGui::Button(L("Zone'lar", "Zones"))) g_showZones = !g_showZones;
+	ImGui::SameLine();
+	if(ImGui::Button(L("Üyeler", "Members"))) g_showMembers = !g_showMembers;
+	ImGui::SameLine();
 	if(ImGui::Button(L("Ayarlar", "Settings"))) g_showSettings = !g_showSettings;
+	const float buttonsEnd = ImGui::GetItemRectMax().x + S(30);
 	ImGui::PopStyleVar();
+
+	char war[200] = {}; int left = -1;
+	if(UiWarInfo(war, sizeof(war), &left)) {
+		// The clock stays visible; a long pair of group names is what gets cut off.
+		char clock[16] = "--:--";
+		if(left >= 0) sprintf_s(clock, sizeof(clock), "%d:%02d", left / 60, left % 60);
+		const float clockX = fpsX - S(20) - ImGui::CalcTextSize(clock).x;
+		const std::string title = std::string(L("Savaş  ", "War  ")) + war;
+		const float wanted = clockX - S(12) - ImGui::CalcTextSize(title.c_str()).x, titleX = wanted > buttonsEnd ? wanted : buttonsEnd;
+		dl->AddCircleFilled(ImVec2(titleX - S(8), S(52)), S(4), C_RED);
+		dl->PushClipRect(ImVec2(titleX, S(40)), ImVec2(clockX - S(8), S(66)), true);
+		TextAt(dl, titleX, S(44), C_TEXT, title.c_str());
+		dl->PopClipRect();
+		TextAt(dl, clockX, S(44), left >= 0 && left <= 60 ? C_RED : C_ACCENT, clock);
+	}
 
 	if(ImGui::BeginPopup("tools_menu")) {
 		if(ImGui::MenuItem(L("Yeniden bağlan", "Reconnect"))) UiToolReconnect();
@@ -601,7 +626,7 @@ static void DrawLogPanel(float W, float top, float height) {
 static const char *kCmds[] = {
 	"?help", "?durum", "?iptal", "?zlist", "?zscan", "?zgo", "?za", "?zsnip", "?zf", "?zgrp", "?tag", "?gname",
 	"?gzt", "?gz", "?gz2", "?gst", "?gstats", "?astats", "?alog", "?az", "?pl", "?w", "?post", "?grole", "?grank",
-	"?gmembers", "?greet", "?welcomemsg", "?discordchat", "?guildid", "?unlink", "?yes", "?no", "?tr", "?en", nullptr };
+	"?greet", "?welcomemsg", "?discordchat", "?guildid", "?unlink", "?yes", "?no", "?tr", "?en", nullptr };
 struct InputCbData { std::vector<std::string> *history; int *pos; };
 static int InputCallback(ImGuiInputTextCallbackData *data) {
 	InputCbData *d = (InputCbData *)data->UserData;
@@ -711,7 +736,10 @@ static void DrawRoot() {
 	DrawInputRow(W, H);
 	ImGui::End();
 
+	UiWatchLists(g_showZones, g_showMembers);
 	DrawTeleportWindow();
+	DrawZonesWindow();
+	DrawMembersWindow();
 	DrawSettingsWindow();
 	DrawRollbackModal();
 }
@@ -780,6 +808,126 @@ static void DrawTeleportWindow() {
 		}
 		ImGui::EndDisabled();
 		if(go >= 0) { UiUseTeleport(go); g_teleportOpen = false; }
+	}
+	ImGui::End();
+}
+
+static const ImGuiTableFlags kListFlags = ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
+	ImGuiTableFlags_BordersOuter | ImGuiTableFlags_Resizable | ImGuiTableFlags_SizingStretchProp;
+
+static void DrawZonesWindow() {
+	if(!g_showZones) return;
+	CenterNext(560, 440);
+	if(ImGui::Begin(L("Zone'lar###zones", "Zones###zones"), &g_showZones, ImGuiWindowFlags_NoCollapse)) {
+		static char filter[64] = {};
+		static int show = 0, selected = -1; // selected is a zone number, not a row
+		ImGui::SetNextItemWidth(S(220));
+		ImGui::InputTextWithHint("##zonefilter", L("Numara veya grup...", "Number or group..."), filter, sizeof(filter));
+		ImGui::SameLine(); ImGui::RadioButton(L("Tümü", "All"), &show, 0);
+		ImGui::SameLine(); ImGui::RadioButton(L("Bizim", "Ours"), &show, 1);
+		ImGui::SameLine(); ImGui::RadioButton(L("Yanıp sönen", "Flashing"), &show, 2);
+
+		const int n = UiZoneCount();
+		int ours = 0, flashing = 0, unknown = 0;
+		bool selectedExists = false;
+		if(ImGui::BeginTable("##zones", 3, kListFlags, ImVec2(0, -(ImGui::GetFrameHeight() + ImGui::GetTextLineHeightWithSpacing() + S(10))))) {
+			ImGui::TableSetupScrollFreeze(0, 1);
+			ImGui::TableSetupColumn("Zone", ImGuiTableColumnFlags_None, 1);
+			ImGui::TableSetupColumn(L("Sahibi", "Owner"), ImGuiTableColumnFlags_None, 4);
+			ImGui::TableSetupColumn(L("Durum", "Status"), ImGuiTableColumnFlags_None, 2);
+			ImGui::TableHeadersRow();
+			for(int i = 0; i < n; i++) {
+				int id = -1; char owner[128] = {}, number[16]; bool isOurs = false, isFlashing = false;
+				if(!UiZone(i, &id, owner, sizeof(owner), &isOurs, &isFlashing)) break;
+				ours += isOurs; flashing += isFlashing; unknown += !owner[0];
+				selectedExists = selectedExists || id == selected;
+				sprintf_s(number, sizeof(number), "#%d", id);
+				if((show == 1 && !isOurs) || (show == 2 && !isFlashing)) continue;
+				if(!ContainsI(number, filter) && !ContainsI(owner, filter)) continue;
+				ImGui::TableNextRow();
+				ImGui::TableNextColumn();
+				if(ImGui::Selectable(number, id == selected, ImGuiSelectableFlags_SpanAllColumns)) selected = id;
+				ImGui::TableNextColumn();
+				if(owner[0]) ImGui::TextUnformatted(owner); else ImGui::TextDisabled("%s", L("bilinmiyor", "unknown"));
+				ImGui::TableNextColumn();
+				if(isOurs) { ImGui::PushStyleColor(ImGuiCol_Text, C_GREEN); ImGui::TextUnformatted(L("bizim", "ours")); ImGui::PopStyleColor(); if(isFlashing) ImGui::SameLine(); }
+				if(isFlashing) { ImGui::PushStyleColor(ImGuiCol_Text, C_RED); ImGui::TextUnformatted(L("yanıp sönüyor", "flashing")); ImGui::PopStyleColor(); }
+			}
+			ImGui::EndTable();
+		}
+		if(n) ImGui::TextDisabled(L("%d zone, %d bizim, %d yanıp sönüyor, %d sahibi bilinmiyor", "%d zones, %d ours, %d flashing, %d unknown owner"), n, ours, flashing, unknown);
+		else ImGui::TextDisabled("%s", L("Sunucu henüz zone göndermedi.", "The server has not sent any zones yet."));
+
+		char command[32];
+		const auto run = [&](const char *name) { sprintf_s(command, sizeof(command), "%s %d", name, selected); UiRunCommand(command); };
+		ImGui::BeginDisabled(!selectedExists);
+		if(ImGui::Button(L("Git (?zgo)", "Go (?zgo)"))) run("?zgo");
+		ImGui::SameLine();
+		if(ImGui::Button("Sniper (?zsnip)")) run("?zsnip");
+		ImGui::SameLine();
+		if(ImGui::Button(L("Saldır (?za)", "Attack (?za)"))) run("?za");
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		if(ImGui::Button(L("Tara (?zscan)", "Scan (?zscan)"))) UiRunCommand("?zscan");
+	}
+	ImGui::End();
+}
+
+static void DrawMembersWindow() {
+	if(!g_showMembers) return;
+	CenterNext(640, 440);
+	if(ImGui::Begin(L("Üyeler###members", "Members###members"), &g_showMembers, ImGuiWindowFlags_NoCollapse)) {
+		static char filter[64] = {};
+		static bool onlineOnly = false;
+		static std::string selected;
+		ImGui::SetNextItemWidth(S(220));
+		ImGui::InputTextWithHint("##memberfilter", L("İsim veya rütbe...", "Name or rank..."), filter, sizeof(filter));
+		ImGui::SameLine(); ImGui::Checkbox(L("Yalnız çevrimiçi", "Online only"), &onlineOnly);
+
+		bool collecting = false, selectedExists = false;
+		const int n = UiMemberCount(&collecting);
+		int online = 0;
+		if(ImGui::BeginTable("##members", 5, kListFlags, ImVec2(0, -(ImGui::GetFrameHeight() + ImGui::GetTextLineHeightWithSpacing() + S(10))))) {
+			ImGui::TableSetupScrollFreeze(0, 1);
+			ImGui::TableSetupColumn(L("İsim", "Name"), ImGuiTableColumnFlags_None, 3);
+			ImGui::TableSetupColumn(L("Rütbe", "Rank"), ImGuiTableColumnFlags_None, 2);
+			ImGui::TableSetupColumn("VIP", ImGuiTableColumnFlags_None, 1.2f);
+			ImGui::TableSetupColumn(L("Hesap", "Account"), ImGuiTableColumnFlags_None, 1.4f);
+			ImGui::TableSetupColumn(L("Son aktif", "Last active"), ImGuiTableColumnFlags_None, 2);
+			ImGui::TableHeadersRow();
+			for(int i = 0; i < n; i++) {
+				char cell[5][64] = {}; bool isOnline = false, valid = true;
+				for(int c = 0; c < 5; c++) valid = valid && UiMember(i, c, cell[c], sizeof(cell[c]), &isOnline);
+				if(!valid) break;
+				online += isOnline;
+				selectedExists = selectedExists || selected == cell[0];
+				if((onlineOnly && !isOnline) || (!ContainsI(cell[0], filter) && !ContainsI(cell[1], filter))) continue;
+				ImGui::PushID(i);
+				ImGui::TableNextRow();
+				ImGui::TableNextColumn();
+				const ImVec2 p = ImGui::GetCursorScreenPos();
+				ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(p.x + S(4), p.y + ImGui::GetTextLineHeight() * 0.5f), S(4), isOnline ? C_GREEN : IM_COL32(70, 76, 88, 255));
+				ImGui::Indent(S(14));
+				if(ImGui::Selectable(cell[0], selected == cell[0], ImGuiSelectableFlags_SpanAllColumns)) selected = cell[0];
+				ImGui::Unindent(S(14));
+				for(int c = 1; c < 5; c++) { ImGui::TableNextColumn(); ImGui::TextUnformatted(cell[c]); }
+				ImGui::PopID();
+			}
+			ImGui::EndTable();
+		}
+		if(collecting) ImGui::TextDisabled(L("Liste toplanıyor... %d üye", "Collecting the list... %d members"), n);
+		else if(n) ImGui::TextDisabled(L("%d üye, %d çevrimiçi", "%d members, %d online"), n, online);
+		else ImGui::TextDisabled("%s", L("Tam liste için \"Listeyi topla\" düğmesine bas.", "Press \"Collect list\" for the full list."));
+
+		ImGui::BeginDisabled(collecting);
+		if(ImGui::Button(L("Listeyi topla", "Collect list"))) UiCollectMembers();
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		ImGui::BeginDisabled(!selectedExists);
+		if(ImGui::Button(L("Hesap bilgisi (?astats)", "Account info (?astats)"))) UiRunCommand(("?astats " + selected).c_str());
+		ImGui::SameLine();
+		if(ImGui::Button(L("İsmi kopyala", "Copy name"))) ImGui::SetClipboardText(selected.c_str());
+		ImGui::EndDisabled();
 	}
 	ImGui::End();
 }

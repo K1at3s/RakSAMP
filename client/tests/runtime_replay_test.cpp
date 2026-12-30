@@ -19,7 +19,6 @@ extern unsigned long g_loginPendingUntil;
 // that main.cpp/window.cpp reference are stubbed out here.
 void UiLogPush(const char *) {}
 void UiSetStatus(const char *) {}
-void UiRequestTeleport() {}
 void UiStart(HINSTANCE) {}
 void ClientMessage(RPCParameters *);
 void ScrAddGangZone(RPCParameters *);
@@ -144,6 +143,57 @@ static int SettingsCheck() {
     std::cout << "Settings check: OK\n";
     return 0;
 }
+// The war clock and the zone and member lists the window reads.
+static int PanelCheck() {
+    ClientReplay() = ReplayState(); ClientReplay().enabled = true;
+    pRakClient = RakNetworkFactory::GetRakClientInterface();
+    InvalidateBackendResponses(); ResetAutomationSession(); ResetChatOutQueue();
+    iAreWeConnected = iGameInited = iSpawned = 1; g_myPlayerID = 1;
+    strcpy_s(g_szNickName, sizeof(g_szNickName), "ReplayBot");
+    const char *names[] = { "", "ReplayBot", "Friend", "Stranger" };
+    for(int i = 1; i < 4; i++) { playerInfo[i].iIsConnected = 1; strcpy_s(playerInfo[i].szPlayerName, sizeof(playerInfo[i].szPlayerName), names[i]); }
+    g_myGroupName = "TestGroup"; g_isEngineActive = true; g_sessionToken = "replay-token"; g_myHWID = "replay-hwid";
+    char text[128]; int left = 0, id = 0; bool ours = false, flashing = false, online = false, collecting = false;
+    const auto refresh = [] { Sleep(1050); UiGamePump(); }; // the lists are published once per second
+
+    Zone(5); Zone(7, 100);
+    ClientReplay().responses["GET /api/groups"] = {200, R"({"success":true,"groups":[{"name":"TestGroup","tag":"TG","zones":[5]},{"name":"EnemyGroup","tag":"EN","zones":[7]}]})"};
+    ProcessDbSync(); PumpBackendHttp();
+    refresh();
+    assert(!UiWarInfo(text, sizeof(text), &left));
+    assert(UiZoneCount() == 0 && UiMemberCount(&collecting) == 0); // closed windows cost nothing
+
+    UiWatchLists(true, true);
+    refresh();
+    assert(UiZoneCount() == 2); // #6 was never created by the server
+    assert(UiZone(0, &id, text, sizeof(text), &ours, &flashing) && id == 5 && ours && !flashing && !strcmp(text, "TestGroup"));
+    assert(UiZone(1, &id, text, sizeof(text), &ours, &flashing) && id == 7 && !ours && !strcmp(text, "EnemyGroup"));
+    assert(!UiZone(2, &id, text, sizeof(text), &ours, &flashing) && !UiMember(0, 9, text, sizeof(text), &online));
+
+    ClientReplay().responses["GET /api/gmembers/known?hwid=replay-hwid&group=TestGroup"] = {200, R"({"success":true,"known":{}})"};
+    UiCollectMembers();
+    for(int i = 0; i < 3; i++) { UiGamePump(); ProcessAutomationRuntime(); PumpBackendHttp(); }
+    assert(Contains(ClientReplay().commands, "/gmembers"));
+    sampDialog.bDialogStyle = 5;
+    HandleCapturedDialog(7, "UIF - Group Members", "Name\tRank\tRole\tLast Active\nReplayBot\tBoss\tCo-Leader\tNow\nAway\tRookie\tMember\t3 days ago");
+    refresh();
+    assert(UiMemberCount(&collecting) >= 2 && collecting);
+    assert(UiMember(0, 0, text, sizeof(text), &online) && !strcmp(text, "ReplayBot") && online);
+    assert(UiMember(0, 1, text, sizeof(text), &online) && !strcmp(text, "Boss"));
+    assert(UiMember(1, 0, text, sizeof(text), &online) && !strcmp(text, "Away") && !online);
+    for(int i = 0; i < UiMemberCount(NULL); i++) assert(UiMember(i, 0, text, sizeof(text), &online) && strcmp(text, "Stranger"));
+
+    Message("ZONE WAR: TestGroup vs EnemyGroup. Zone: '# 7'. Type /gz2 to join.");
+    Sleep(300); UiGamePump();
+    assert(UiWarInfo(text, sizeof(text), &left) && left > 590 && left <= 600);
+    assert(strstr(text, "#7") && strstr(text, "TestGroup vs EnemyGroup"));
+    ClientReplay().tick += 540000;
+    Sleep(300); UiGamePump();
+    assert(UiWarInfo(text, sizeof(text), &left) && left > 50 && left <= 60);
+    std::cout << "Panel check: OK" << std::endl;
+    TerminateProcess(GetCurrentProcess(), 0); // the static HTTP queue outlives main
+    return 0;
+}
 // Handshake, bearer token and renewal against a real loopback HTTP server.
 static int SessionCheck() {
     ClientReplay() = ReplayState();
@@ -182,7 +232,9 @@ static int SessionCheck() {
     return 0;
 }
 int main(int argc, char **argv) {
+    InstallCrtGuard();
     if(argc > 1 && std::string(argv[1]) == "--session") return SessionCheck();
+    if(argc > 1 && std::string(argv[1]) == "--panels") return PanelCheck();
     if(argc > 1 && std::string(argv[1]) == "--settings") return SettingsCheck();
     if(argc > 1 && std::string(argv[1]) == "--backend-api") return BackendApiCheck();
     ClientReplay().enabled = true;
@@ -232,7 +284,6 @@ int main(int argc, char **argv) {
                 assert(count == event.at("count").get<int>());
             } else if(type == "expect_no_command") assert(!Contains(ClientReplay().commands, event.at("text")));
             else if(type == "expect_no_chat_contains") { for(const auto &line : ClientReplay().chats) assert(line.find(event.at("text").get<std::string>()) == std::string::npos); }
-    InstallCrtGuard();
             else if(type == "disconnect") { resetPools(1, 0); }
             else if(type == "login_tick") { assert(ProcessLoginGate(g_loginPendingUntil)); }
             else if(type == "dialog") {

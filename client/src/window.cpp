@@ -13,6 +13,8 @@
 
 #include "main.h"
 #include "BackendApi.h"
+#include "Security.h"
+#include "UiPanels.h"
 #include <shellapi.h>
 #include <atomic>
 #include <deque>
@@ -48,6 +50,27 @@ static bool PostUiAction(const std::function<void()> &action) {
 static std::mutex s_snapshotMutex;
 static std::string s_snapshotInfo;
 static int s_snapshotState = 0;
+static UiWarState s_war = { false, -1, "" };
+static std::vector<UiZoneRow> s_zones;
+static std::vector<UiMemberRow> s_members;
+static bool s_membersCollecting = false;
+static std::atomic<bool> s_zonesOpen(false), s_membersOpen(false);
+
+// The lists are only built while their window is open, once per second.
+static void PublishUiLists() {
+	static DWORD last = 0;
+	const DWORD now = GetTickCount();
+	const bool zonesOpen = s_zonesOpen, membersOpen = s_membersOpen;
+	if(!zonesOpen && !membersOpen) { last = 0; return; }
+	if(last && now - last < 1000) return;
+	last = now;
+	std::vector<UiZoneRow> zones; std::vector<UiMemberRow> members; bool collecting = false;
+	if(zonesOpen) CollectUiZones(zones);
+	if(membersOpen) collecting = CollectUiMembers(members);
+	std::lock_guard<std::mutex> lock(s_snapshotMutex);
+	if(zonesOpen) s_zones.swap(zones);
+	if(membersOpen) { s_members.swap(members); s_membersCollecting = collecting; }
+}
 
 static void PublishUiSnapshot() {
 	static DWORD last = 0;
@@ -60,9 +83,11 @@ static void PublishUiSnapshot() {
 	if(a.find("operation=idle") == std::string::npos) state = 1;
 	if(a.find("waiting=none") == std::string::npos) state = 2;
 	if(b.find("backend=unavailable") != std::string::npos) state = 3;
+	const UiWarState war = CollectUiWar();
 	std::lock_guard<std::mutex> lock(s_snapshotMutex);
 	s_snapshotInfo = std::string("nick=") + (g_szNickName[0] ? g_szNickName : settings.server.szNickname) + " " + a + " | " + b;
 	s_snapshotState = state;
+	s_war = war;
 }
 
 void UiGamePump() {
@@ -74,6 +99,7 @@ void UiGamePump() {
 		catch(...) { Log("[UI] Action failed."); }
 	}
 	PublishUiSnapshot();
+	PublishUiLists();
 }
 
 int UiAutomationInfo(char *out, int cap) {
@@ -81,6 +107,41 @@ int UiAutomationInfo(char *out, int cap) {
 	std::lock_guard<std::mutex> lock(s_snapshotMutex);
 	strncpy_s(out, cap, s_snapshotInfo.c_str(), _TRUNCATE);
 	return s_snapshotState;
+}
+
+bool UiWarInfo(char *title, int cap, int *remaining) {
+	std::lock_guard<std::mutex> lock(s_snapshotMutex);
+	if(title && cap > 0) strncpy_s(title, cap, s_war.title.c_str(), _TRUNCATE);
+	if(remaining) *remaining = s_war.remaining;
+	return s_war.active;
+}
+
+void UiWatchLists(bool zones, bool members) { s_zonesOpen = zones; s_membersOpen = members; }
+
+int UiZoneCount() { std::lock_guard<std::mutex> lock(s_snapshotMutex); return (int)s_zones.size(); }
+bool UiZone(int index, int *id, char *owner, int cap, bool *ours, bool *flashing) {
+	std::lock_guard<std::mutex> lock(s_snapshotMutex);
+	if(index < 0 || index >= (int)s_zones.size()) return false;
+	const UiZoneRow &row = s_zones[index];
+	*id = row.id; *ours = row.ours; *flashing = row.flashing;
+	strncpy_s(owner, cap, row.owner.c_str(), _TRUNCATE);
+	return true;
+}
+
+int UiMemberCount(bool *collecting) {
+	std::lock_guard<std::mutex> lock(s_snapshotMutex);
+	if(collecting) *collecting = s_membersCollecting;
+	return (int)s_members.size();
+}
+bool UiMember(int index, int column, char *out, int cap, bool *online) {
+	std::lock_guard<std::mutex> lock(s_snapshotMutex);
+	if(index < 0 || index >= (int)s_members.size()) return false;
+	const UiMemberRow &row = s_members[index];
+	const std::string *columns[] = { &row.name, &row.rank, &row.vip, &row.account, &row.lastActive };
+	if(column < 0 || column >= (int)(sizeof(columns) / sizeof(columns[0]))) return false;
+	strncpy_s(out, cap, columns[column]->c_str(), _TRUNCATE);
+	if(online) *online = row.online;
+	return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -208,6 +269,12 @@ void UiRunCommand(const char *command) {
 	else if(!PostUiAction(run)) Log("[UI] Komut kuyrugu dolu.");
 }
 
+void UiCollectMembers() {
+	PostUiAction([]() {
+		if(!iSpawned || !g_isEngineActive) { Log("[UI] Uye listesi icin bot oyunda olmali."); return; }
+		if(!QueueAutomationAction("gmembers", []() { StartGmembersCollect(); })) Log("[UI] Uye listesi zaten sirada ya da kuyruk dolu.");
+	});
+}
 void UiCancelAutomation() { PostUiAction([]() { RuntimeCancelAutomation(); Log("[UI] Otomasyon iptal edildi."); }); }
 void UiUseTeleport(int settingsId) { PostUiAction([settingsId]() { useTeleport(settingsId); }); }
 
