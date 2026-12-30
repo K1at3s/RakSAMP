@@ -31,7 +31,8 @@ if (-not (Test-Path -LiteralPath $mysqlExe -PathType Leaf)) {
     $found = Get-Command mysql -ErrorAction SilentlyContinue
     if ($found) { $mysqlExe = $found.Source } else { throw 'mysql.exe was not found. Set -MySqlBin to the MySQL bin folder.' }
 }
-$hasPassword = Test-Path Env:RAKSAMP_DB_PASSWORD
+# Windows PowerShell sometimes reports an empty variable as missing when it is asked for by name.
+$hasPassword = [Environment]::GetEnvironmentVariables().Contains('RAKSAMP_DB_PASSWORD')
 $password = $env:RAKSAMP_DB_PASSWORD
 $passwordBuffer = $null
 try {
