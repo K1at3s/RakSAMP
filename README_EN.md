@@ -21,6 +21,7 @@ RakSAMP is an automated group bot for the **UIF (United Islands Freeroam)** serv
 - **Security commands** — `?changepass` / `?email` PM-only with whitelisted names, UIF input menu automation.
 - **Window** — live log, war clock in the menu row, zone list and map (owner, flashing, bot position, ?zgo/?zsnip/?za buttons), member list, teleports and settings.
 - **War history** — every war is stored in MySQL; `/warstats`, `/leaderboard` and a war start alert (`/waralert`).
+- **Zone history** — which zone went from whom to whom (`/zonelog`); a message in the zone-war channel when your group loses or gains a zone outside its own wars. A scan only reads flashing zones, so the time is when the change was noticed.
 - **Monitoring** — a Discord notice when the bot is silent for two minutes, member activity (`/activity`) and a persistent command log (`/audit`).
 
 ---
@@ -202,7 +203,8 @@ Command names are localized per server language (English base, Turkish localizat
 | `/setallowedrole [role]` | Allowed role for group commands (blank = managers only) |
 | `/warstats [days] [player]` / `/savasgecmisi` | Recorded wars: result, score, player totals |
 | `/leaderboard [days] [sort]` / `/siralama` | Ranks members by their war results |
-| `/waralert [state] [role]` / `/savasuyari` | Message sent to the zone-war channel when a war starts (manager) |
+| `/zonelog [days] [zone] [group]` / `/bolgegecmisi` | Zones that changed hands, last known owner of a zone |
+| `/waralert [state] [role]` / `/savasuyari` | Message sent to the zone-war channel when a war starts; off also stops the zone loss messages (manager) |
 | `/activity [days]` / `/aktiflik` | Members who have not been in game lately (from the last `/gmembers` list; allowed role or manager) |
 | `/bots [select]` / `/botlar` | Linked bots; selects the one that receives commands (allowed role or manager) |
 | `/audit` / `/denetim` | Who used which command and its result; kept for 90 days (manager) |

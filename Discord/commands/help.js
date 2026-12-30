@@ -24,6 +24,7 @@ function buildEmbed(isTr) {
                 '`/admins` — ' + (isTr ? 'çevrimiçi yönetici listesi' : 'online admin list'),
                 (isTr ? '`/oyuncu <isim|id>` — ' : '`/player <player>` — ') + (isTr ? 'kayıtlı oyuncu bilgileri (paket kaybı/FPS/gecikme)' : 'player cache (packetloss/FPS/ping)'),
                 (isTr ? '`/bolge <grup|tag>` — ' : '`/zone <group>` — ') + (isTr ? 'grubun tag + sahip oldugu zone listesi' : 'group tag + owned zones'),
+                (isTr ? '`/bolgegecmisi [gun] [bolge] [grup]` — ' : '`/zonelog [days] [zone] [group]` — ') + (isTr ? 'el değiştiren bölgeler' : 'zones that changed hands'),
                 (isTr ? '`/botdurum` — ' : '`/botstatus` — ') + (isTr ? 'bot kaydi: grup adi + zscan/gzt/zgrp durumu' : 'bot record: group name + zscan/gzt/zgrp state'),
                 '`/alog <oyuncu|id>` — ' + (isTr ? 'admin ceza gecmisi (ban/mute/kick)' : 'admin punishment history'),
                 '`/glog <oyuncu|id>` — ' + (isTr ? 'grup rol/rank degisiklik gecmisi' : 'group role/rank change history')

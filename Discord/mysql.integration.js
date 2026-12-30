@@ -108,6 +108,34 @@ async function main() {
         assert.deepEqual((await readRoster(db, 'guild')).map(row => row.name), ['Ali', 'Can']);
         assert.equal((await db.execute("SELECT account_id FROM group_members WHERE name='Ali'"))[0].account_id, '5');
 
+        // Zone owners: a scan counts after three minutes without contradiction, a war result at once.
+        const { createZoneHistory, zoneChanges } = require('./utils/zoneHistory');
+        let clock = new Date(2026, 5, 10, 20).getTime();
+        const zones = createZoneHistory(db, () => clock);
+        const scan = (...groups) => zones.reported(groups.map(([name, ...list]) => ({ name, zones: list })));
+        const minutes = count => { clock += count * 60000; };
+        assert.deepEqual(await scan(['Alpha', 1, 2], ['Beta', 3], ['Free', 4], ['Gamma']), []); // first sight is not a change
+        minutes(1); assert.deepEqual(await scan(['Beta', 1]), []);
+        minutes(1); assert.deepEqual(await scan(['alpha!', 1]), []); // a bot that still knows the old owner; same name written differently
+        minutes(2); assert.deepEqual(await scan(['Beta', 1]), []);
+        minutes(3); assert.deepEqual(await scan(['Beta', 1, 2], ['Gamma', 2]), [{ zone: 1, from: 'Alpha', to: 'Beta', source: 'scan' }]);
+        minutes(1); assert.deepEqual(await scan(['Beta', 1], ['Free', 1]), []);
+        const warBegan = new Date(clock);
+        minutes(11); assert.deepEqual(await zones.warEnded('# 3', 'Alpha 100%_', warBegan), { zone: 3, from: 'Beta', to: 'Alpha 100%_', source: 'war' });
+        assert.equal(await zones.warEnded('3', 'Alpha 100%_', warBegan), null); // the same result again
+        assert.equal(await zones.warEnded('', 'Beta', warBegan), null);
+        minutes(1); await scan(['Alpha 100%_', 3]);
+        assert.equal(await zones.warEnded('3', 'Beta', warBegan), null); // an old result that arrives late
+        assert.equal(await zones.warEnded('9', 'Beta', warBegan), null);
+        assert.deepEqual((await db.query('SELECT zone, group_name FROM zone_owners ORDER BY zone')).map(row => `${row.zone} ${row.group_name}`), ['1 Beta', '2 Alpha', '3 Alpha 100%_', '9 Beta']);
+        const log = options => zoneChanges(db, { days: 7, now: clock, ...options });
+        assert.deepEqual((await log({})).rows.map(row => [row.zone, row.old_group, row.new_group, row.source]), [[3, 'Beta', 'Alpha 100%_', 'war'], [1, 'Alpha', 'Beta', 'scan']]);
+        const beta = await log({ group: 'beta' });
+        assert.deepEqual([beta.changes, beta.won, beta.lost, beta.rows.length], [2, 1, 1, 2]);
+        assert.equal((await log({ group: '%_' })).changes, 1); // no wildcards from the user
+        assert.equal((await log({ zone: 1 })).changes, 1);
+        assert.equal((await log({ now: clock + 8 * 86400000 })).changes, 0);
+
         // Command log: the confirmed result replaces "sent", never the other way round.
         const { auditCommand, auditResult, pruneAudit } = require('./utils/commandAudit');
         const slash = { id: '1', guildId: 'guild', user: { id: '2', username: 'tester' }, commandName: 'grole', options: { data: [{ name: 'name', value: 'Ali' }] } };

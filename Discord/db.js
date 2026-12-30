@@ -309,6 +309,22 @@ async function init() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         KEY idx_guild_time (guild_id, created_at)
     )`);
+    // Bolgelerin son bilinen sahibi ve el degistirmeleri (/zonelog)
+    await p.execute(`CREATE TABLE IF NOT EXISTS zone_owners (
+        zone INT PRIMARY KEY,
+        group_name VARCHAR(96) NOT NULL,
+        since DATETIME NOT NULL,
+        seen_at DATETIME NOT NULL
+    )`);
+    await p.execute(`CREATE TABLE IF NOT EXISTS zone_changes (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        zone INT NOT NULL,
+        old_group VARCHAR(96) NOT NULL,
+        new_group VARCHAR(96) NOT NULL,
+        source VARCHAR(8) NOT NULL,
+        changed_at DATETIME NOT NULL,
+        KEY idx_time (changed_at)
+    )`);
     return p;
 }
 

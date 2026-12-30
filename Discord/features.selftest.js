@@ -24,7 +24,7 @@ db.execute = async (sql, values) => {
     if (sql.startsWith('UPDATE licenses')) return { affectedRows: 1 };
     return rows(sql, values);
 };
-db.query = async (sql, values) => { statements.push({ sql, values }); return []; };
+db.query = async (sql, values) => { statements.push({ sql, values }); return sql.startsWith('SELECT') ? rows(sql, values) : []; };
 const { app, client, notifyPresence, connectDiscord } = require('./server');
 const sent = [];
 client.channels.fetch = async id => ({ id, send: async message => sent.push({ id, ...message }) });
@@ -104,6 +104,20 @@ client.channels.fetch = async id => ({ id, send: async message => sent.push({ id
         await notifyPresence(HWID, { online: true, since: now, minutes: 7 });
         assert.match(sent[2].content, /MyBot.*yanıt vermiyor/);
         assert.match(sent[3].content, /MyBot.*7 dk/);
+
+        // A zone that changed hands is announced once it is confirmed, and only to the groups it concerns.
+        rows = sql => sql.startsWith('SELECT zone, group_name FROM zone_owners') ? [{ zone: 7, group_name: 'Test' }, { zone: 8, group_name: 'Third' }, { zone: 9, group_name: 'Enemy' }]
+            : sql.startsWith('SELECT guild_id, group_name') ? [{ guild_id: 'g', group_name: 'TEST' }] : sql.startsWith('UPDATE') ? { affectedRows: 1 } : [];
+        const push = async () => { await post('/api/groups', { groups: [{ name: 'Enemy', zones: [7, 8] }, { name: 'Test', zones: [9] }] }, sessionToken); await new Promise(resolve => setTimeout(resolve, 50)); };
+        const { now: realNow } = Date;
+        await push();
+        assert.equal(sent.length, 4);
+        Date.now = () => realNow() + 4 * 60000;
+        try { await push(); } finally { Date.now = realNow; }
+        assert.equal(sent.length, 5);
+        assert.equal(sent[4].id, 'war');
+        assert.match(sent[4].content, /#7\*\* artık bizde değil.*Enemy[^]*#9\*\* artık bizde \(/);
+        assert.doesNotMatch(sent[4].content, /#8/);
     } finally { server.closeAllConnections(); server.close(); Object.assign(console, quiet); }
 
     // Every new command renders in both languages, with data and without.
@@ -133,6 +147,10 @@ client.channels.fetch = async id => ({ id, send: async message => sent.push({ id
         assert.match(await reply('activity', lang), /gmembers/);
         assert.match(await reply('bots', lang, {}, () => [{ name: 'MyBot', hwid: HWID }]), /MyBot/);
         assert.match(await reply('audit', lang, {}, () => [{ user_id: '5', command: 'grole', detail: 'Ali → Co-Leader', status: 'failed:member_not_found', created_at: new Date() }]), /<@5>.*member_not_found/);
+        assert.match(await reply('zonelog', lang), lang === 'tr' ? /kayıtlı değişiklik yok/ : /No recorded change/);
+        assert.match(await reply('zonelog', lang, { zone: 0 }, sql => sql.includes('zone_owners') ? [{ group_name: 'Enemy', seen_at: old }]
+            : sql.includes('COUNT(*)') ? [{ changes: 30, won: '4', lost: '1' }] : [{ zone: 0, old_group: 'Enemy', new_group: 'Test', source: 'war', changed_at: old }]),
+            lang === 'tr' ? /#0[^]*sahibi: \*\*Enemy[^]*🟢[^]*Enemy → \*\*Test\*\* ⚔️[^]*29 eski/ : /owner: \*\*Enemy[^]*29 older/);
         assert.match(await reply('waralert', lang), lang === 'tr' ? /açık/ : /is \*\*on/);
     }
     // The bot logs in once, as soon as Discord answers; a refused token is not tried again.

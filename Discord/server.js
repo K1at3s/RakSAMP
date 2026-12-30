@@ -16,13 +16,15 @@ const db = require('./db');
 const { validateKillListContext, createResultDeduplicator } = require('./utils/killListContext');
 const { createWarResultDelivery } = require('./utils/warResultDelivery');
 const { sendWarResult } = require('./utils/discordNotifier');
-const { createWarHistory } = require('./utils/warHistory');
+const { createWarHistory, warStartedAt } = require('./utils/warHistory');
+const { createZoneHistory, groupKey } = require('./utils/zoneHistory');
 const { saveRoster } = require('./utils/memberActivity');
 const { pruneAudit } = require('./utils/commandAudit');
 const { loadTls, createListener } = require('./utils/tls');
 const { createDailyBackup, runBackup, findMysqlBin } = require('./utils/dailyBackup');
 const warResultDelivery = createWarResultDelivery(db.execute);
 const warHistory = createWarHistory(db);
+const zoneHistory = createZoneHistory(db);
 
 // Dil yardimcisi: botun oyun ici diline gore metin sec (tr -> Turkce, diger -> EN).
 const L = (guild, tr, en) => (guild && guild.lang === 'tr') ? tr : en;
@@ -715,6 +717,9 @@ const mvpDmg = Number(body.mvpDmg) || 0;
         return res.json({ success: false, message: "Kill list boş." });
     }
     await warHistory.finish(body.hwid, guild.guildId, body).catch(err => console.error('Savas gecmisi yazilamadi:', err.message));
+    const enemyName = groupKey(body.ownGroup) === groupKey(redName) ? blueName : redName;
+    await zoneHistory.warEnded(body.zone || '', won ? body.ownGroup : enemyName, warStartedAt(body.warId, Date.now()))
+        .catch(err => console.error('Bolge gecmisi yazilamadi:', err.message));
 
     const t = {
         wonTitle: isTr ? '🏆 Grup Zone Savaşı Kazanıldı' : '🏆 Group Zone War Won',
@@ -1567,6 +1572,21 @@ app.get('/api/player/cache', async (req, res) => {
 // sahip oldugu TUM zone'lar (flashing filtresi yok — kalici harita).
 // Client acilista GET /api/groups ile BUGUNKU kayitlari geri yükler;
 // boylece dunun verisi otomatik olur, zones.txt gibi dosya YOK.
+// Our own wars are already announced with their result; this tells about zones that changed hands without us seeing it.
+async function announceZoneChanges(changes) {
+    if (!changes.length) return;
+    const guilds = await db.query("SELECT guild_id, group_name FROM guilds WHERE group_name IS NOT NULL AND group_name<>''");
+    for (const row of guilds) {
+        const own = groupKey(row.group_name);
+        const mine = changes.filter(change => groupKey(change.from) === own || groupKey(change.to) === own);
+        const guild = mine.length ? await Guild.findOne({ guildId: row.guild_id }) : null;
+        if (!guild || guild.warAlertEnabled === false) continue;
+        await sendToGuildChannel(guild, 'zoneWarChannelId', { allowedMentions: { parse: [] }, content: mine.slice(0, 15).map(change => groupKey(change.to) === own
+            ? L(guild, `🟢 Bölge **#${change.zone}** artık bizde (önceki sahibi: ${change.from}).`, `🟢 Zone **#${change.zone}** is ours now (previous owner: ${change.from}).`)
+            : L(guild, `🔴 Bölge **#${change.zone}** artık bizde değil. Yeni sahibi: **${change.to}**`, `🔴 Zone **#${change.zone}** is no longer ours. New owner: **${change.to}**`)).join('\n') });
+    }
+}
+
 app.post('/api/groups', async (req, res) => {
     const groups = (req.body || {}).groups;
     if (!Array.isArray(groups)) return res.status(400).json({ success: false, message: "groups bekleniyor" });
@@ -1618,6 +1638,8 @@ app.post('/api/groups', async (req, res) => {
                 }
             }
         } catch (e) { console.error('GROUPS tek-sahiplik hatasi:', e.message); }
+        zoneHistory.reported(rows.map(r => ({ name: r[0], zones: JSON.parse(r[2]) }))).then(announceZoneChanges)
+            .catch(e => console.error('Bolge gecmisi yazilamadi:', e.message));
         return res.json({ success: true, count: rows.length });
     } catch (err) {
         console.error('GROUPS hatasi:', err.message);
