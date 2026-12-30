@@ -384,6 +384,7 @@ static bool g_showRollback = false;
 static bool g_teleportOpen = false;
 static bool g_showSettings = false;
 static bool g_showZones = false;
+static bool g_openZoneMap = false; // select the map tab in the next frame
 static bool g_showMembers = false;
 static int  g_teleportSel = -1;
 
@@ -815,9 +816,110 @@ static void DrawTeleportWindow() {
 static const ImGuiTableFlags kListFlags = ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
 	ImGuiTableFlags_BordersOuter | ImGuiTableFlags_Resizable | ImGuiTableFlags_SizingStretchProp;
 
+struct ZoneView { int index, id; std::string owner; bool ours, flashing, shown; };
+
+static ImU32 ZoneColor(const ZoneView &zone) {
+	if(zone.ours) return C_GREEN;
+	if(zone.owner.empty()) return IM_COL32(74, 82, 96, 255);
+	static const ImU32 palette[] = { IM_COL32(88, 134, 235, 255), IM_COL32(188, 140, 255, 255), IM_COL32(227, 160, 70, 255), IM_COL32(60, 180, 200, 255),
+		IM_COL32(226, 120, 178, 255), IM_COL32(196, 192, 90, 255), IM_COL32(150, 120, 96, 255), IM_COL32(130, 150, 200, 255) };
+	unsigned hash = 2166136261u;
+	for(unsigned char c : zone.owner) hash = (hash ^ c) * 16777619u;
+	return palette[(hash >> 8) % (sizeof(palette) / sizeof(palette[0]))];
+}
+
+static void DrawZoneList(const std::vector<ZoneView> &zones, int &selected, float footer) {
+	if(!ImGui::BeginTable("##zones", 3, kListFlags, ImVec2(0, -footer))) return;
+	ImGui::TableSetupScrollFreeze(0, 1);
+	ImGui::TableSetupColumn("Zone", ImGuiTableColumnFlags_None, 1);
+	ImGui::TableSetupColumn(L("Sahibi", "Owner"), ImGuiTableColumnFlags_None, 4);
+	ImGui::TableSetupColumn(L("Durum", "Status"), ImGuiTableColumnFlags_None, 2);
+	ImGui::TableHeadersRow();
+	for(const ZoneView &zone : zones) {
+		if(!zone.shown) continue;
+		char number[16]; sprintf_s(number, sizeof(number), "#%d", zone.id);
+		ImGui::TableNextRow();
+		ImGui::TableNextColumn();
+		if(ImGui::Selectable(number, zone.id == selected, ImGuiSelectableFlags_SpanAllColumns)) selected = zone.id;
+		ImGui::TableNextColumn();
+		if(!zone.owner.empty()) ImGui::TextUnformatted(zone.owner.c_str()); else ImGui::TextDisabled("%s", L("bilinmiyor", "unknown"));
+		ImGui::TableNextColumn();
+		if(zone.ours) { ImGui::PushStyleColor(ImGuiCol_Text, C_GREEN); ImGui::TextUnformatted(L("bizim", "ours")); ImGui::PopStyleColor(); if(zone.flashing) ImGui::SameLine(); }
+		if(zone.flashing) { ImGui::PushStyleColor(ImGuiCol_Text, C_RED); ImGui::TextUnformatted(L("yanıp sönüyor", "flashing")); ImGui::PopStyleColor(); }
+	}
+	ImGui::EndTable();
+}
+
+// San Andreas spans -3000..3000 on both axes, north is up. Wheel zooms, dragging moves, double click resets.
+static void DrawZoneMap(const std::vector<ZoneView> &zones, int &selected, float footer) {
+	static float zoom = 1.0f, centerX = 0, centerY = 0;
+	const ImVec2 origin = ImGui::GetCursorScreenPos();
+	ImVec2 size = ImGui::GetContentRegionAvail(); size.y -= footer;
+	if(size.x < S(60) || size.y < S(60)) return;
+	ImGui::InvisibleButton("##zonemap", size);
+	const bool hovered = ImGui::IsItemHovered();
+	const ImGuiIO &io = ImGui::GetIO();
+	const float fit = (size.x < size.y ? size.x : size.y) / 6200.0f;
+	const ImVec2 middle(origin.x + size.x * 0.5f, origin.y + size.y * 0.5f);
+
+	if(hovered && io.MouseWheel != 0) {
+		// Keep the point under the cursor in place.
+		const float before = fit * zoom;
+		zoom *= io.MouseWheel > 0 ? 1.25f : 0.8f;
+		zoom = zoom < 1 ? 1 : zoom > 12 ? 12 : zoom;
+		const float after = fit * zoom;
+		centerX += (io.MousePos.x - middle.x) * (1 / before - 1 / after);
+		centerY -= (io.MousePos.y - middle.y) * (1 / before - 1 / after);
+	}
+	const float scale = fit * zoom;
+	const bool dragging = ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, S(4));
+	if(dragging) { centerX -= io.MouseDelta.x / scale; centerY += io.MouseDelta.y / scale; }
+	if(hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) zoom = 1;
+	const float limit = 3000 * (1 - 1 / zoom);
+	centerX = centerX < -limit ? -limit : centerX > limit ? limit : centerX;
+	centerY = centerY < -limit ? -limit : centerY > limit ? limit : centerY;
+	const auto point = [&](float x, float y) { return ImVec2(middle.x + (x - centerX) * fit * zoom, middle.y - (y - centerY) * fit * zoom); };
+
+	ImDrawList *dl = ImGui::GetWindowDrawList();
+	const ImVec2 end(origin.x + size.x, origin.y + size.y);
+	dl->AddRectFilled(origin, end, C_CARD, S(6));
+	dl->PushClipRect(origin, end, true);
+	dl->AddRect(point(-3000, 3000), point(3000, -3000), C_BORDER);
+	const ZoneView *under = nullptr; ImVec2 chosenFrom, chosenTo; bool chosen = false;
+	const bool blink = (int)(ImGui::GetTime() * 2) % 2 == 0;
+	for(const ZoneView &zone : zones) {
+		float x1, y1, x2, y2;
+		if(!UiZoneArea(zone.index, &x1, &y1, &x2, &y2)) break;
+		const ImVec2 from = point(x1 < x2 ? x1 : x2, y1 > y2 ? y1 : y2), to = point(x1 < x2 ? x2 : x1, y1 > y2 ? y2 : y1);
+		ImU32 color = zone.flashing && blink ? C_RED : ZoneColor(zone);
+		if(!zone.shown) color = (color & 0x00FFFFFF) | 0x24000000; // filtered out: keep it as a faint outline of the map
+		dl->AddRectFilled(from, to, color);
+		dl->AddRect(from, to, C_CARD);
+		if(zone.id == selected) { chosen = true; chosenFrom = from; chosenTo = to; }
+		if(hovered && zone.shown && io.MousePos.x >= from.x && io.MousePos.x < to.x && io.MousePos.y >= from.y && io.MousePos.y < to.y) under = &zone;
+	}
+	static const struct { const char *name; float x, y; } cities[] = { { "San Fierro", -2200, 1650 }, { "Las Venturas", 1900, 3050 }, { "Los Santos", 1900, -600 } };
+	for(const auto &city : cities) {
+		const ImVec2 at = point(city.x, city.y), text = ImGui::CalcTextSize(city.name), start(at.x - text.x * 0.5f, at.y);
+		dl->AddText(ImVec2(start.x + 1, start.y + 1), IM_COL32(0, 0, 0, 200), city.name);
+		dl->AddText(start, C_TEXT, city.name);
+	}
+	if(chosen) dl->AddRect(chosenFrom, chosenTo, IM_COL32(255, 255, 255, 255), 0, 0, S(2));
+	float botX, botY;
+	if(UiBotPosition(&botX, &botY)) { const ImVec2 at = point(botX, botY); dl->AddCircleFilled(at, S(5), IM_COL32(255, 255, 255, 255)); dl->AddCircle(at, S(5), IM_COL32(0, 0, 0, 255), 0, S(1.5f)); }
+	dl->PopClipRect();
+	dl->AddRect(origin, end, C_BORDER, S(6));
+
+	if(under && !dragging) {
+		ImGui::SetTooltip("#%d  %s%s", under->id, under->owner.empty() ? L("sahibi bilinmiyor", "unknown owner") : under->owner.c_str(),
+			under->flashing ? L("  (yanıp sönüyor)", "  (flashing)") : "");
+		if(ImGui::IsMouseReleased(ImGuiMouseButton_Left) && io.MouseDragMaxDistanceSqr[0] < S(4) * S(4)) selected = under->id;
+	}
+}
+
 static void DrawZonesWindow() {
 	if(!g_showZones) return;
-	CenterNext(560, 440);
+	CenterNext(560, 520);
 	if(ImGui::Begin(L("Zone'lar###zones", "Zones###zones"), &g_showZones, ImGuiWindowFlags_NoCollapse)) {
 		static char filter[64] = {};
 		static int show = 0, selected = -1; // selected is a zone number, not a row
@@ -827,35 +929,31 @@ static void DrawZonesWindow() {
 		ImGui::SameLine(); ImGui::RadioButton(L("Bizim", "Ours"), &show, 1);
 		ImGui::SameLine(); ImGui::RadioButton(L("Yanıp sönen", "Flashing"), &show, 2);
 
-		const int n = UiZoneCount();
+		static std::vector<ZoneView> zones;
+		zones.clear();
 		int ours = 0, flashing = 0, unknown = 0;
-		bool selectedExists = false;
-		if(ImGui::BeginTable("##zones", 3, kListFlags, ImVec2(0, -(ImGui::GetFrameHeight() + ImGui::GetTextLineHeightWithSpacing() + S(10))))) {
-			ImGui::TableSetupScrollFreeze(0, 1);
-			ImGui::TableSetupColumn("Zone", ImGuiTableColumnFlags_None, 1);
-			ImGui::TableSetupColumn(L("Sahibi", "Owner"), ImGuiTableColumnFlags_None, 4);
-			ImGui::TableSetupColumn(L("Durum", "Status"), ImGuiTableColumnFlags_None, 2);
-			ImGui::TableHeadersRow();
-			for(int i = 0; i < n; i++) {
-				int id = -1; char owner[128] = {}, number[16]; bool isOurs = false, isFlashing = false;
-				if(!UiZone(i, &id, owner, sizeof(owner), &isOurs, &isFlashing)) break;
-				ours += isOurs; flashing += isFlashing; unknown += !owner[0];
-				selectedExists = selectedExists || id == selected;
-				sprintf_s(number, sizeof(number), "#%d", id);
-				if((show == 1 && !isOurs) || (show == 2 && !isFlashing)) continue;
-				if(!ContainsI(number, filter) && !ContainsI(owner, filter)) continue;
-				ImGui::TableNextRow();
-				ImGui::TableNextColumn();
-				if(ImGui::Selectable(number, id == selected, ImGuiSelectableFlags_SpanAllColumns)) selected = id;
-				ImGui::TableNextColumn();
-				if(owner[0]) ImGui::TextUnformatted(owner); else ImGui::TextDisabled("%s", L("bilinmiyor", "unknown"));
-				ImGui::TableNextColumn();
-				if(isOurs) { ImGui::PushStyleColor(ImGuiCol_Text, C_GREEN); ImGui::TextUnformatted(L("bizim", "ours")); ImGui::PopStyleColor(); if(isFlashing) ImGui::SameLine(); }
-				if(isFlashing) { ImGui::PushStyleColor(ImGuiCol_Text, C_RED); ImGui::TextUnformatted(L("yanıp sönüyor", "flashing")); ImGui::PopStyleColor(); }
-			}
-			ImGui::EndTable();
+		std::string selectedOwner; bool selectedExists = false;
+		for(int i = 0, n = UiZoneCount(); i < n; i++) {
+			ZoneView zone = { i, -1, "", false, false, true };
+			char owner[128] = {}, number[16];
+			if(!UiZone(i, &zone.id, owner, sizeof(owner), &zone.ours, &zone.flashing)) break;
+			zone.owner = owner;
+			sprintf_s(number, sizeof(number), "#%d", zone.id);
+			ours += zone.ours; flashing += zone.flashing; unknown += !owner[0];
+			if(zone.id == selected) { selectedExists = true; selectedOwner = owner[0] ? owner : L("sahibi bilinmiyor", "unknown owner"); }
+			zone.shown = (show == 0 || (show == 1 && zone.ours) || (show == 2 && zone.flashing)) && (ContainsI(number, filter) || ContainsI(zone.owner, filter));
+			zones.push_back(zone);
 		}
-		if(n) ImGui::TextDisabled(L("%d zone, %d bizim, %d yanıp sönüyor, %d sahibi bilinmiyor", "%d zones, %d ours, %d flashing, %d unknown owner"), n, ours, flashing, unknown);
+
+		const float footer = ImGui::GetFrameHeight() + ImGui::GetTextLineHeightWithSpacing() + S(10);
+		if(ImGui::BeginTabBar("##zoneview")) {
+			if(ImGui::BeginTabItem(L("Liste", "List"))) { DrawZoneList(zones, selected, footer); ImGui::EndTabItem(); }
+			if(ImGui::BeginTabItem(L("Harita", "Map"), nullptr, g_openZoneMap ? ImGuiTabItemFlags_SetSelected : 0)) { DrawZoneMap(zones, selected, footer); ImGui::EndTabItem(); }
+			g_openZoneMap = false;
+			ImGui::EndTabBar();
+		}
+		if(selectedExists) ImGui::Text(L("Seçili: #%d  %s", "Selected: #%d  %s"), selected, selectedOwner.c_str());
+		else if(!zones.empty()) ImGui::TextDisabled(L("%d zone, %d bizim, %d yanıp sönüyor, %d sahibi bilinmiyor", "%d zones, %d ours, %d flashing, %d unknown owner"), (int)zones.size(), ours, flashing, unknown);
 		else ImGui::TextDisabled("%s", L("Sunucu henüz zone göndermedi.", "The server has not sent any zones yet."));
 
 		char command[32];
@@ -868,7 +966,7 @@ static void DrawZonesWindow() {
 		if(ImGui::Button(L("Saldır (?za)", "Attack (?za)"))) run("?za");
 		ImGui::EndDisabled();
 		ImGui::SameLine();
-		if(ImGui::Button(L("Tara (?zscan)", "Scan (?zscan)"))) UiRunCommand("?zscan");
+		if(ImGui::Button(L("Tara (?zscan sn)", "Scan (?zscan sn)"))) UiRunCommand("?zscan sn");
 	}
 	ImGui::End();
 }

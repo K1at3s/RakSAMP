@@ -19,7 +19,7 @@ RakSAMP, **UIF (United Islands Freeroam)** sunucusu için geliştirilmiş otomat
 - **Grup adı öğrenme** — `/stats` → "Group" butonu → ikinci diyalogdan doğru grup adı.
 - **Virtual world fix** — spawn menüsü "Freeroam" cevabı GTA-client formatında, bot gerçek freeroam'da spawn olur.
 - **Güvenlik komutları** — `?changepass` / `?email` yalnızca PM + yetkili isimlerle, UIF input menüsü otomasyonuyla.
-- **Pencere** — canlı log, menü satırında savaş sayacı, zone listesi (sahip, yanıp sönen, ?zgo/?zsnip/?za düğmeleri), üye listesi, ışınlanma noktaları ve ayarlar.
+- **Pencere** — canlı log, menü satırında savaş sayacı, zone listesi ve haritası (sahip, yanıp sönen, botun yeri, ?zgo/?zsnip/?za düğmeleri), üye listesi, ışınlanma noktaları ve ayarlar.
 - **Savaş geçmişi** — her savaş MySQL'e yazılır; `/warstats`, `/leaderboard` ve savaş başlangıç uyarısı (`/waralert`).
 - **Takip** — bot iki dakika ses vermezse Discord'a uyarı, üye aktifliği (`/activity`) ve kalıcı komut kaydı (`/audit`).
 

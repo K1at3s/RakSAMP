@@ -35,6 +35,8 @@ bool UiWarInfo(char *title, int cap, int *remaining); // true while a war runs; 
 void UiWatchLists(bool zones, bool members);          // lists are collected only while their window is open
 int  UiZoneCount();
 bool UiZone(int index, int *id, char *owner, int cap, bool *ours, bool *flashing);
+bool UiZoneArea(int index, float *minX, float *minY, float *maxX, float *maxY); // world coordinates
+bool UiBotPosition(float *x, float *y); // false until the bot has spawned
 int  UiMemberCount(bool *collecting);
 void UiCollectMembers(); // same as /gmembers on Discord: also updates the sheet
 bool UiMember(int index, int column, char *out, int cap, bool *online); // name, rank, VIP, account, last active

@@ -4,7 +4,7 @@
 #include <vector>
 
 // What the zone and member windows show. Filled on the game thread, all text is UTF-8.
-struct UiZoneRow { int id; std::string owner; bool ours, flashing; };
+struct UiZoneRow { int id; std::string owner; bool ours, flashing; float minX, minY, maxX, maxY; };
 struct UiMemberRow { std::string name, rank, vip, account, lastActive; bool online; };
 struct UiWarState { bool active; int remaining; std::string title; }; // remaining: seconds, -1 = unknown
 

@@ -19,7 +19,7 @@ RakSAMP is an automated group bot for the **UIF (United Islands Freeroam)** serv
 - **Group name learning** — `/stats` → "Group" button → correct group name read from the second dialog.
 - **Virtual world fix** — spawn menu "Freeroam" reply in GTA-client format; the bot spawns in the real freeroam.
 - **Security commands** — `?changepass` / `?email` PM-only with whitelisted names, UIF input menu automation.
-- **Window** — live log, war clock in the menu row, zone list (owner, flashing, ?zgo/?zsnip/?za buttons), member list, teleports and settings.
+- **Window** — live log, war clock in the menu row, zone list and map (owner, flashing, bot position, ?zgo/?zsnip/?za buttons), member list, teleports and settings.
 - **War history** — every war is stored in MySQL; `/warstats`, `/leaderboard` and a war start alert (`/waralert`).
 - **Monitoring** — a Discord notice when the bot is silent for two minutes, member activity (`/activity`) and a persistent command log (`/audit`).
 

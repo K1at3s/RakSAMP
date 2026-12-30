@@ -13,7 +13,8 @@ void CollectUiZones(std::vector<UiZoneRow> &rows) {
     rows.clear();
     for(int id = 0; id < g_zoneCount && id < MAX_GANG_ZONES; id++) {
         if(g_zoneMaxX[id] == g_zoneMinX[id]) continue; // the server never created this one
-        UiZoneRow row = { id, GameChatToUtf8(g_zoneOwnerName[id]), false, g_zoneFlash[id] };
+        UiZoneRow row = { id, GameChatToUtf8(g_zoneOwnerName[id]), false, g_zoneFlash[id],
+            g_zoneMinX[id], g_zoneMinY[id], g_zoneMaxX[id], g_zoneMaxY[id] };
         row.ours = !g_myGroupName.empty() && !_stricmp(g_zoneOwnerName[id], g_myGroupName.c_str());
         rows.push_back(row);
     }

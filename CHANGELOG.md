@@ -4,7 +4,7 @@
 **Backend ve client birlikte güncellenmeli.** Ayrıntı: README → "Eski sürümden geçiş".
 
 ### Yeni
-- **Pencere (Dear ImGui)**: canlı log, zone listesi, üye listesi, savaş sayacı, ışınlanma noktaları, ayarlar ve araçlar.
+- **Pencere (Dear ImGui)**: canlı log, zone listesi ve haritası, üye listesi, savaş sayacı, ışınlanma noktaları, ayarlar ve araçlar.
 - **Savaş geçmişi**: `/warstats`, `/leaderboard`; savaş başlayınca bir kez uyarı (`/waralert`, isteğe bağlı rol etiketi).
 - **`/activity`**, **`/bots`**, **`/audit`**, **`/remote`** komutları; bot iki dakika ses vermezse bot-commands kanalına uyarı.
 - **`?zsnip` yeni hedef**: çalışan zinciri iptal edip yenisini başlatır (bot veya zinciri başlatan kişi).
@@ -28,7 +28,7 @@
 **Update the backend and the client together.** Details: README_EN → "Upgrading".
 
 ### New
-- **Window (Dear ImGui)**: live log, zone list, member list, war clock, teleports, settings and tools.
+- **Window (Dear ImGui)**: live log, zone list and map, member list, war clock, teleports, settings and tools.
 - **War history**: `/warstats`, `/leaderboard`; one alert when a war starts (`/waralert`, optional role mention).
 - **`/activity`**, **`/bots`**, **`/audit`** and **`/remote`** commands; a notice in the bot-commands channel when the bot is silent for two minutes.
 - **`?zsnip` with a new target** cancels the running chain and starts the new one (the bot or the person who started the chain).

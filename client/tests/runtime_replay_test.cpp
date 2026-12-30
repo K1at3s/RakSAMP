@@ -182,6 +182,10 @@ static int PanelCheck() {
     assert(UiZoneCount() == 2); // #6 was never created by the server
     assert(UiZone(0, &id, text, sizeof(text), &ours, &flashing) && id == 5 && ours && !flashing && !strcmp(text, "TestGroup"));
     assert(UiZone(1, &id, text, sizeof(text), &ours, &flashing) && id == 7 && !ours && !strcmp(text, "EnemyGroup"));
+    float x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+    assert(UiZoneArea(1, &x1, &y1, &x2, &y2) && x1 == 100 && y1 == 100 && x2 == 150 && y2 == 150 && !UiZoneArea(2, &x1, &y1, &x2, &y2));
+    settings.fNormalModePos[0] = 12; settings.fNormalModePos[1] = -34; refresh();
+    assert(UiBotPosition(&x1, &y1) && x1 == 12 && y1 == -34);
     assert(!UiZone(2, &id, text, sizeof(text), &ours, &flashing) && !UiMember(0, 9, text, sizeof(text), &online));
 
     ClientReplay().responses["GET /api/gmembers/known?hwid=replay-hwid&group=TestGroup"] = {200, R"({"success":true,"known":{}})"};

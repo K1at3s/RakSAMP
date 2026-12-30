@@ -54,6 +54,8 @@ static UiWarState s_war = { false, -1, "" };
 static std::vector<UiZoneRow> s_zones;
 static std::vector<UiMemberRow> s_members;
 static bool s_membersCollecting = false;
+static bool s_botSpawned = false;
+static float s_botX = 0, s_botY = 0;
 static std::atomic<bool> s_zonesOpen(false), s_membersOpen(false);
 
 // The lists are only built while their window is open, once per second.
@@ -88,6 +90,8 @@ static void PublishUiSnapshot() {
 	s_snapshotInfo = std::string("nick=") + (g_szNickName[0] ? g_szNickName : settings.server.szNickname) + " " + a + " | " + b;
 	s_snapshotState = state;
 	s_war = war;
+	s_botSpawned = iAreWeConnected && iSpawned;
+	s_botX = settings.fNormalModePos[0]; s_botY = settings.fNormalModePos[1];
 }
 
 void UiGamePump() {
@@ -126,6 +130,19 @@ bool UiZone(int index, int *id, char *owner, int cap, bool *ours, bool *flashing
 	*id = row.id; *ours = row.ours; *flashing = row.flashing;
 	strncpy_s(owner, cap, row.owner.c_str(), _TRUNCATE);
 	return true;
+}
+
+bool UiZoneArea(int index, float *minX, float *minY, float *maxX, float *maxY) {
+	std::lock_guard<std::mutex> lock(s_snapshotMutex);
+	if(index < 0 || index >= (int)s_zones.size()) return false;
+	const UiZoneRow &row = s_zones[index];
+	*minX = row.minX; *minY = row.minY; *maxX = row.maxX; *maxY = row.maxY;
+	return true;
+}
+bool UiBotPosition(float *x, float *y) {
+	std::lock_guard<std::mutex> lock(s_snapshotMutex);
+	*x = s_botX; *y = s_botY;
+	return s_botSpawned;
 }
 
 int UiMemberCount(bool *collecting) {
