@@ -8,6 +8,7 @@
 #include "LogPrivacy.h"
 #include "ReplayHooks.h"
 #include "BackendApi.h"
+#include "Supervision.h"
 #include <dbghelp.h>
 #pragma comment(lib, "dbghelp.lib")
 #include <mutex>
@@ -48,13 +49,16 @@ static LONG WINAPI RakUnhandledException(EXCEPTION_POINTERS *ep) {
 	}
 	char msg[512];
 	sprintf_s(msg, sizeof(msg), "RakSAMPClient crashed.\n\nDump: %s\nLog: logs\\RakSAMPClient.log (redacted)\n\nRestart the client. If it repeats, send the dump + diagnostic ZIP.", dumpPath);
-	MessageBoxA(NULL, msg, "RakSAMPClient crash", MB_ICONERROR | MB_OK);
+	if (!Supervised()) MessageBoxA(NULL, msg, "RakSAMPClient crash", MB_ICONERROR | MB_OK);
 	return EXCEPTION_EXECUTE_HANDLER;
 }
 
 int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 {
 	SetUnhandledExceptionFilter(RakUnhandledException);
+	// An uncaught C++ exception must leave a crash dump as well.
+	std::set_terminate([] { RaiseException(0xE0000001, EXCEPTION_NONCONTINUABLE, 0, NULL); });
+	if(Supervised()) SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
 	srand((unsigned int)ClientTick());
 
 	InstallCrtGuard();
@@ -63,15 +67,15 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 	if(!LoadSettings())
 	{
 		Log("Failed to load settings");
-		getchar();
-		return 0;
+		if(!Supervised()) getchar();
+		return EXIT_NEEDS_USER;
 	}
 
 	// Local testte: "http://127.0.0.1:3001"
 	// VDS canlida: "http://144.48.83.9:3000"
 	// Ayni PC 2. bot: nick HWID sonuna eklenir (kopya basina kimlik).
 	if (!PerformSecurityHandshake(ClientOptions().backendUrl, settings.server.szNickname)) {
-		return 0;
+		return EXIT_NEEDS_USER;
 	}
 
 	if(settings.iConsole)
@@ -128,8 +132,10 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLi
 
 	int iLastStatsUpdate = ClientTick();
 	
+	if(Supervised()) CreateThread(NULL, 0, WatchMainLoop, (LPVOID)10000, 0, NULL);
 	while(1)
 	{
+		++MainLoopTurns();
 		UiGamePump();
 		try { UpdateNetwork(pRakClient); }
 		catch(const std::exception &error) { Log("[NET] A server message was dropped: %s", error.what()); }

@@ -49,6 +49,15 @@ Backend varsayılan olarak yalnızca kendi bilgisayarını dinler (`HOST=127.0.0
 - Onaylı cihazlar yeniden onay istemez; ilk bağlantıda cihaz anahtarı kaydedilir. Bu yüzden güncellemeden sonra kendi client'larını hemen başlat.
 - Yeni tablolar ve kolonlar backend açılışında kendiliğinden eklenir; yine de önce yedek al.
 
+### Çökünce kendiliğinden yeniden başlatma
+
+- **Client:** exe'yi açmak yerine `client/Watch-RakSAMPClient.ps1` dosyasını çalıştır (sağ tık → PowerShell ile çalıştır). Client çökerse, iki dakika donarsa veya backend'e ulaşamazsa yeniden başlatır; arada 10 saniyeden 5 dakikaya kadar artan süre bekler.
+- **Backend:** `Discord/` içinde `bun .` yerine `bun supervise.js`.
+- Client penceresini kapatırsan izleme de biter. Betiğin penceresinde `Ctrl+C` yalnızca izlemeyi bitirir, client açık kalır. Görev Yöneticisi'nden sonlandırmak çökme sayılır ve client yeniden açılır.
+- Üst üste 10 hızlı çökmede betik vazgeçer. Cihaz onayı, güncelleme veya ayar hatası gerekiyorsa beklemeden durur; nedenini `client/bin/logs/watch.log` dosyasına yazar.
+- Betik `client/bin/logs` içindeki en yeni 10 çökme dosyasını (`.dmp`) tutar, eskilerini siler (`-KeepDumps 0` hepsini tutar).
+- Windows'a hiçbir şey kaydedilmez. Oturum açılınca başlasın istersen betiğin kısayolunu `shell:startup` klasörüne koy.
+
 MySQL yedekleme ve geri yükleme komutları için [`Discord/BACKUP-RESTORE.md`](Discord/BACKUP-RESTORE.md) yönergesine bakın.
 
 ---

@@ -30,6 +30,7 @@ try {
     # Damaged server packets, chat text, commands and backend answers; the sequence is fixed by the seed.
     & (Join-Path $root 'client/tests/obj/runtime-replay/RuntimeReplayTests.exe') --hostile 20 1
     if ($LASTEXITCODE -ne 0) { throw 'Broken-data check failed' }
+    & (Join-Path $PSScriptRoot 'Watch-RakSAMPClient.Test.ps1')
     if ($StressSeconds -gt 0) {
         & (Join-Path $root 'client/tests/obj/stress/RuntimeStressTests.exe') $StressSeconds
         if ($LASTEXITCODE -ne 0) { throw 'Runtime stress test failed' }
@@ -40,6 +41,7 @@ try {
     [IO.File]::Copy((Join-Path $root 'client/INSTALL-AND-ROLLBACK.md'), (Join-Path $artifacts 'INSTALL-AND-ROLLBACK.md'), $true)
     [IO.File]::Copy((Join-Path $root 'client/tests/Create-DiagnosticReport.ps1'), (Join-Path $artifacts 'Create-DiagnosticReport.ps1'), $true)
     [IO.File]::Copy((Join-Path $root 'client/Update-RakSAMPClient.ps1'), (Join-Path $artifacts 'Update-RakSAMPClient.ps1'), $true)
+    [IO.File]::Copy((Join-Path $root 'client/Watch-RakSAMPClient.ps1'), (Join-Path $artifacts 'Watch-RakSAMPClient.ps1'), $true)
     $digest = (Get-FileHash -LiteralPath (Join-Path $artifacts 'RakSAMPClient.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText((Join-Path $artifacts 'SHA256SUMS.txt'), $digest + '  RakSAMPClient.exe' + "`n", (New-Object Text.UTF8Encoding($false)))
 } finally { Pop-Location }

@@ -49,6 +49,15 @@ By default the backend listens on its own computer only (`HOST=127.0.0.1`). If c
 - Approved devices need no new approval; their device key is stored on the first connection. Start your own clients right after the update.
 - New tables and columns are added when the backend starts; take a backup first anyway.
 
+### Restarting after a crash
+
+- **Client:** run `client/Watch-RakSAMPClient.ps1` instead of the exe (right click → Run with PowerShell). It starts the client again when it crashes, hangs for two minutes or cannot reach the backend, waiting from 10 seconds up to 5 minutes in between.
+- **Backend:** `bun supervise.js` instead of `bun .` in `Discord/`.
+- Closing the client window ends the watch too. `Ctrl+C` in the script's window ends only the watch and leaves the client open. Ending the client in Task Manager counts as a crash, so it is started again.
+- The script gives up after 10 quick crashes in a row. When a device approval, an update or a settings fix is needed it stops at once and writes the reason to `client/bin/logs/watch.log`.
+- It keeps the 10 newest crash files (`.dmp`) in `client/bin/logs` and deletes older ones (`-KeepDumps 0` keeps all).
+- Nothing is registered with Windows. To start it at logon, put a shortcut to the script into the `shell:startup` folder.
+
 For MySQL backup and restore commands, see [`Discord/BACKUP-RESTORE.md`](Discord/BACKUP-RESTORE.md).
 
 ---

@@ -1,6 +1,6 @@
 const express = require('express');
 const crypto = require('crypto');
-const { Client, GatewayIntentBits, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, StringSelectMenuBuilder, ChannelType, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
+const { Client, GatewayIntentBits, ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, StringSelectMenuBuilder, ChannelType, ModalBuilder, TextInputBuilder, TextInputStyle, REST, Routes } = require('discord.js');
 
 const config = require('./config');
 const License = require('./models').License;
@@ -1760,6 +1760,19 @@ async function initDatabase() {
     }
 }
 
+// A failed login leaves the client unusable, so wait until Discord answers and log in once.
+async function connectDiscord(probe, wait = ms => new Promise(resolve => setTimeout(resolve, ms))) {
+    for (let delay = 5000; ; delay = Math.min(delay * 2, 300000)) {
+        try { await probe(); break; }
+        catch (err) {
+            if (err.status === 401) return console.error('Discord girisi basarisiz: DISCORD_BOT_TOKEN gecersiz.');
+            console.error(`Discord'a ulasilamadi (${err.code || err.message}); ${delay / 1000} sn sonra yeniden denenecek.`);
+            await wait(delay);
+        }
+    }
+    await client.login(config.DISCORD_BOT_TOKEN).catch(err => console.error('Discord girisi basarisiz:', err.message));
+}
+
 // Bot oyundan duserse / geri donerse bot-komut kanalina haber ver.
 async function notifyPresence(hwid, { online, since, minutes }) {
     const guild = await guildUtils.getGuildByHwid(hwid);
@@ -1776,7 +1789,7 @@ function start() {
     process.on('unhandledRejection', err => console.error('Yakalanmamis hata:', err));
     initDatabase();
     setInterval(createPresenceMonitor({ lastSeen: lastPoll, notify: notifyPresence }), 30000);
-    client.login(config.DISCORD_BOT_TOKEN).catch(err => console.error('Discord girisi basarisiz:', err.message));
+    connectDiscord(() => new REST().setToken(config.DISCORD_BOT_TOKEN).get(Routes.gatewayBot()));
     app.listen(config.PORT, config.HOST, () => {
         console.log(`🚀 VDS Backend Aktif! ${config.HOST}:${config.PORT}`);
         if (config.HOST === '127.0.0.1') console.log('   Yalnizca bu bilgisayardaki istemciler baglanabilir; uzak istemciler icin .env: HOST=0.0.0.0');
@@ -1784,4 +1797,4 @@ function start() {
 }
 
 if (require.main === module) start();
-module.exports = { app, client, clientAuth, notifyPresence };
+module.exports = { app, client, clientAuth, notifyPresence, connectDiscord };

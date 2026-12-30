@@ -6,6 +6,7 @@
 ### Yeni
 - **Pencere (Dear ImGui)**: canlı log, zone listesi ve haritası, üye listesi, savaş sayacı, ışınlanma noktaları, ayarlar ve araçlar.
 - **Savaş geçmişi**: `/warstats`, `/leaderboard`; savaş başlayınca bir kez uyarı (`/waralert`, isteğe bağlı rol etiketi).
+- **Otomatik yeniden başlatma**: `client/Watch-RakSAMPClient.ps1` ve `Discord/supervise.js` çöken client veya backend'i yeniden açar.
 - **`/activity`**, **`/bots`**, **`/audit`**, **`/remote`** komutları; bot iki dakika ses vermezse bot-commands kanalına uyarı.
 - **`?zsnip` yeni hedef**: çalışan zinciri iptal edip yenisini başlatır (bot veya zinciri başlatan kişi).
 - **`owner_names` / `account_admins`**: koda gömülü yetkili isimler `RakSAMPClient.xml` ayarına taşındı.
@@ -20,6 +21,7 @@
 - **Uzun mesaj botu kapatıyordu**: gruptan uzun bir `?astats`, Discord köprüsünden veya `/pm` ile uzun bir mesaj süreci sonlandırıyordu. Metin artık kırpılıyor.
 - **Bozuk karakterli mesaj botu kapatabiliyordu**: `?welcomemsg`, `?w`, `?gm` veya `?guildid` içindeki geçersiz bir karakter süreci sonlandırıyordu. `?gst` sonucunda uzun diyalog metni ve sunucudan gelen geçersiz zone numarası da belleği taşırabiliyordu.
 - 20 karakterlik oyuncu adları skor güncellenince bozuluyordu.
+- Açılışta Discord'a ulaşılamazsa backend bir daha denemiyordu.
 - "Bad nickname" reddi her seferinde ismi uzatıp belleği taşırıyordu.
 - Aynı anda ilk kez açılan client'lar farklı cihaz anahtarı üretebiliyordu.
 
@@ -32,6 +34,7 @@
 ### New
 - **Window (Dear ImGui)**: live log, zone list and map, member list, war clock, teleports, settings and tools.
 - **War history**: `/warstats`, `/leaderboard`; one alert when a war starts (`/waralert`, optional role mention).
+- **Automatic restart**: `client/Watch-RakSAMPClient.ps1` and `Discord/supervise.js` start a crashed client or backend again.
 - **`/activity`**, **`/bots`**, **`/audit`** and **`/remote`** commands; a notice in the bot-commands channel when the bot is silent for two minutes.
 - **`?zsnip` with a new target** cancels the running chain and starts the new one (the bot or the person who started the chain).
 - **`owner_names` / `account_admins`**: the hard-coded player names moved to `RakSAMPClient.xml`.
@@ -46,6 +49,7 @@
 - **Long messages stopped the bot**: a long `?astats` in group chat, or a long message through the Discord bridge or `/pm`, ended the process. The text is now cut.
 - **A message with broken characters could stop the bot**: an invalid character in `?welcomemsg`, `?w`, `?gm` or `?guildid` ended the process. A long dialog after `?gst` and an invalid zone number from the server could also overflow memory.
 - Player names of 20 characters were damaged when the score changed.
+- The backend never tried again when Discord was unreachable at startup.
 - Every "bad nickname" rejection made the name longer until it overflowed its buffer.
 - Clients started together for the first time could create different device keys.
 

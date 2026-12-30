@@ -17,6 +17,7 @@
 #include "DurableResults.h"
 #include "LogPrivacy.h"
 #include "ReplayHooks.h"
+#include "Supervision.h"
 
 // misc_funcs.cpp icerisinde tanimli (main.h bagimliligini onlemek icin local decl)
 void sendChat(char *szMessage);
@@ -166,7 +167,7 @@ bool PerformSecurityHandshake(const std::string& serverUrl, const char *nick) {
 
     g_myHWID = ScopeHardwareIdentity(GenerateSecureHWID(), nick);
     if(g_myHWID.empty()) {
-        MessageBoxA(NULL, "Cihaz kimligi okunamadi. Disk veya MachineGuid erisimini kontrol edin.", "RakSAMP - HWID", MB_OK | MB_ICONERROR);
+        StopClient("Cihaz kimligi okunamadi. Disk veya MachineGuid erisimini kontrol edin.", "RakSAMP - HWID", EXIT_NEEDS_USER);
         return false;
     }
     std::cout << "[HWID] " << g_myHWID << "\n";
@@ -175,7 +176,7 @@ bool PerformSecurityHandshake(const std::string& serverUrl, const char *nick) {
     if(GetEnvironmentVariableA("LOCALAPPDATA", profile, sizeof(profile)) && profile[0])
         s_deviceKey = LoadOrCreateDeviceKey(std::string(profile) + "\\RakSAMP");
     if(s_deviceKey.empty()) {
-        MessageBoxA(NULL, "Cihaz anahtari olusturulamadi. %LOCALAPPDATA%\\RakSAMP klasorune yazma iznini kontrol edin.", "RakSAMP", MB_OK | MB_ICONERROR);
+        StopClient("Cihaz anahtari olusturulamadi. %LOCALAPPDATA%\\RakSAMP klasorune yazma iznini kontrol edin.", "RakSAMP", EXIT_NEEDS_USER);
         return false;
     }
 
@@ -190,21 +191,24 @@ bool PerformSecurityHandshake(const std::string& serverUrl, const char *nick) {
     }
 
     std::string code, message;
+    int exitCode = EXIT_TRY_AGAIN;
     try { if(res) code = json::parse(res->body).value("errorCode", ""); } catch(...) {}
     if(!res)
         message = "Backend sunucusuna ulasilamadi: " + serverUrl + "\n\nDiscord botunun (backend) calistigindan ve adresin dogru oldugundan emin olun.";
-    else if(code == "CLIENT_OUTDATED" || res->status == 426)
+    else if(code == "CLIENT_OUTDATED" || res->status == 426) {
+        exitCode = EXIT_NEEDS_USER;
         message = "Backend bu istemci surumunu kabul etmiyor. Istemciyi guncelleyin.";
-    else if(code == "DEVICE_KEY_CHANGED")
+    } else if(code == "DEVICE_KEY_CHANGED") {
+        exitCode = EXIT_NEEDS_USER;
         message = "Bu HWID baska bir cihaz anahtarina bagli (Windows yeniden kuruldu ya da kullanici degisti).\n\nYoneticiye Discord uzerinden yeni anahtari onaylama istegi gonderildi. Onaydan sonra istemciyi yeniden acin.";
-    else if(res->status == 403) {
+    } else if(res->status == 403) {
+        exitCode = EXIT_NEEDS_USER;
         CopyToClipboard(g_myHWID);
         message = "Bu cihaz henuz onaylanmamis.\n\nYoneticiye Discord uzerinden onay istegi gonderildi. Onaydan sonra istemciyi yeniden acin.\n\nHWID panoya kopyalandi.";
     } else
         message = "Backend istegi tamamlayamadi (HTTP " + std::to_string(res->status) + "). Backend ve MySQL kayitlarini kontrol edin.";
-    std::cout << "[HANDSHAKE] " << message << "\n";
-    MessageBoxA(NULL, message.c_str(), "RakSAMP - Baglanti", MB_OK | MB_ICONERROR);
-    ExitProcess(0);
+    Log("[HANDSHAKE] %s", message.c_str());
+    StopClient(message.c_str(), "RakSAMP - Baglanti", exitCode);
     return false;
 }
 

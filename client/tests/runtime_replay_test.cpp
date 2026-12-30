@@ -2,6 +2,7 @@
 #include "../src/Security.h"
 #include "../src/ReplayHooks.h"
 #include "../src/BackendApi.h"
+#include "../src/Supervision.h"
 #include <cmath>
 #undef isfinite
 #undef snprintf
@@ -212,6 +213,32 @@ static int PanelCheck() {
     TerminateProcess(GetCurrentProcess(), 0); // the static HTTP queue outlives main
     return 0;
 }
+// Started by SupervisionCheck as a separate process, because these paths end the client.
+static int SupervisedChild(const std::string &mode) {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    ClientReplay().enabled = true;
+    if(mode == "hang") { WatchMainLoop((LPVOID)10); return 99; }
+    PerformSecurityHandshake(mode, "SupervisedBot");
+    return 99;
+}
+// The exit codes client/Watch-RakSAMPClient.ps1 relies on; a message box here would block until the timeout.
+static void SupervisionCheck(const std::string &refusing, const std::string &failing) {
+    SetEnvironmentVariableA("RAKSAMP_SUPERVISED", "1");
+    char exe[MAX_PATH]; GetModuleFileNameA(NULL, exe, sizeof(exe));
+    const auto run = [&](const std::string &mode) {
+        std::string command = std::string("\"") + exe + "\" --supervised-child " + mode;
+        STARTUPINFOA start = { sizeof(start) }; PROCESS_INFORMATION child = {}; DWORD code = 98;
+        assert(CreateProcessA(NULL, &command[0], NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &start, &child));
+        if(WaitForSingleObject(child.hProcess, 20000) != WAIT_OBJECT_0) TerminateProcess(child.hProcess, 97);
+        WaitForSingleObject(child.hProcess, 5000); GetExitCodeProcess(child.hProcess, &code);
+        CloseHandle(child.hThread); CloseHandle(child.hProcess); return code;
+    };
+    httplib::Server unused; const int closed = unused.bind_to_any_port("127.0.0.1"); unused.stop();
+    assert(run("http://127.0.0.1:" + std::to_string(closed)) == EXIT_TRY_AGAIN);
+    assert(run(failing) == EXIT_TRY_AGAIN);
+    assert(run(refusing) == EXIT_NEEDS_USER);
+    assert(run("hang") == EXIT_NOT_RESPONDING);
+}
 // Handshake, bearer token and renewal against a real loopback HTTP server.
 static int SessionCheck() {
     ClientReplay() = ReplayState();
@@ -243,6 +270,14 @@ static int SessionCheck() {
     }
     assert(status == 200 && handshakes == 2 && sameDevice && g_sessionToken == "token-2");
     server.stop(); listener.join();
+
+    httplib::Server refusing, failing;
+    refusing.Post("/api/handshake", [](const httplib::Request &, httplib::Response &res) { res.status = 403; res.set_content(R"({"errorCode":"DEVICE_KEY_CHANGED"})", "application/json"); });
+    failing.Post("/api/handshake", [](const httplib::Request &, httplib::Response &res) { res.status = 500; });
+    const int refusingPort = refusing.bind_to_any_port("127.0.0.1"), failingPort = failing.bind_to_any_port("127.0.0.1"); assert(refusingPort > 0 && failingPort > 0);
+    std::thread refusingThread([&] { refusing.listen_after_bind(); }), failingThread([&] { failing.listen_after_bind(); });
+    SupervisionCheck("http://127.0.0.1:" + std::to_string(refusingPort), "http://127.0.0.1:" + std::to_string(failingPort));
+    refusing.stop(); failing.stop(); refusingThread.join(); failingThread.join();
     DeleteFileA((profile + "/RakSAMP/device.key").c_str()); RemoveDirectoryA((profile + "/RakSAMP").c_str()); RemoveDirectoryA(profile.c_str());
     std::cout << "Session check: OK\n";
     std::cout.flush();
@@ -253,6 +288,7 @@ static int SessionCheck() {
 int main(int argc, char **argv) {
     InstallCrtGuard();
     if(argc > 1 && std::string(argv[1]) == "--hostile") return HostileDataCheck(argc > 2 ? atoi(argv[2]) : 20, argc > 3 ? (unsigned)atoi(argv[3]) : 1);
+    if(argc > 2 && std::string(argv[1]) == "--supervised-child") return SupervisedChild(argv[2]);
     if(argc > 1 && std::string(argv[1]) == "--session") return SessionCheck();
     if(argc > 1 && std::string(argv[1]) == "--panels") return PanelCheck();
     if(argc > 1 && std::string(argv[1]) == "--settings") return SettingsCheck();

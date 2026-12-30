@@ -6,6 +6,7 @@
 #include "SettingsArguments.h"
 #include "RuntimeOptions.h"
 #include "BackendApi.h"
+#include "Supervision.h"
 
 struct stSettings settings;
 TiXmlDocument xmlSettings;
@@ -22,8 +23,7 @@ int LoadSettings()
 	// load xml
 	if(!xmlSettings.LoadFile("RakSAMPClient.xml"))
 	{
-		MessageBox(NULL, "Failed to load the config file", "Error", MB_ICONERROR);
-		ExitProcess(0);
+		StopClient("Failed to load the config file", "Error", EXIT_NEEDS_USER);
 	}
 
 	TiXmlElement* rakSAMPElement = xmlSettings.FirstChildElement("RakSAMPClient");

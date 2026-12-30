@@ -25,7 +25,7 @@ db.execute = async (sql, values) => {
     return rows(sql, values);
 };
 db.query = async (sql, values) => { statements.push({ sql, values }); return []; };
-const { app, client, notifyPresence } = require('./server');
+const { app, client, notifyPresence, connectDiscord } = require('./server');
 const sent = [];
 client.channels.fetch = async id => ({ id, send: async message => sent.push({ id, ...message }) });
 
@@ -134,6 +134,16 @@ client.channels.fetch = async id => ({ id, send: async message => sent.push({ id
         assert.match(await reply('bots', lang, {}, () => [{ name: 'MyBot', hwid: HWID }]), /MyBot/);
         assert.match(await reply('audit', lang, {}, () => [{ user_id: '5', command: 'grole', detail: 'Ali → Co-Leader', status: 'failed:member_not_found', created_at: new Date() }]), /<@5>.*member_not_found/);
         assert.match(await reply('waralert', lang), lang === 'tr' ? /açık/ : /is \*\*on/);
+    }
+    // The bot logs in once, as soon as Discord answers; a refused token is not tried again.
+    {
+        const { login } = client, { error } = console; let logins = 0; const waits = [], answers = [new Error('offline'), new Error('offline'), null];
+        client.login = async () => { logins++; }; console.error = () => {};
+        await connectDiscord(async () => { const answer = answers.shift(); if (answer) throw answer; }, async ms => { waits.push(ms); });
+        assert.deepStrictEqual([logins, waits], [1, [5000, 10000]]);
+        await connectDiscord(async () => { throw Object.assign(new Error('401'), { status: 401 }); }, async () => assert.fail('waited with a refused token'));
+        assert.strictEqual(logins, 1);
+        client.login = login; console.error = error;
     }
     console.log('Features: OK — war history, start alert, bot selection, offline notice, activity report, audit privacy, TR/EN replies.');
     process.exit(0); // discord.js keeps timers alive
