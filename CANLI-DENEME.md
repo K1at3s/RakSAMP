@@ -10,7 +10,7 @@ Otomatik testler gerçek oyunu, gerçek Discord'u ve gerçek pencereyi kapsamaz.
 
 ## 2. Backend
 
-- [ ] `bun .` → konsolda `Veri katmanı hazır` ve `VDS Backend Aktif! http://127.0.0.1:3001`
+- [ ] `Discord/` içinde `npm ci`, sonra `node server.js` → konsolda `Veri katmanı hazır` ve `VDS Backend Aktif! http://127.0.0.1:3001`
 - [ ] Discord'da `/help` yeni komutları gösteriyor: `/zonelog`, `/rivals`, `/weeklyreport`, `/panel`
 - [ ] `/bots` bağlı botu listeliyor
 

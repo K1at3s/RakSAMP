@@ -47,7 +47,7 @@ if (require.main === module) {
     (async () => {
         const args = process.argv.slice(2);
         if (args.length < 2 || args.length > 3 || (args[2] && args[2] !== '--apply')) {
-            throw new Error('Usage: bun migrateHwid.js OLD_HWID NEW_HWID [--apply] (default: preview only)');
+            throw new Error('Usage: node migrateHwid.js OLD_HWID NEW_HWID [--apply] (default: preview only)');
         }
         const mysql = require('mysql2/promise');
         const connection = await mysql.createConnection(require('./config').MYSQL);

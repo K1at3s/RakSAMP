@@ -22,8 +22,8 @@ Eski kimlikler çakışabildiğinden yeni istemci eski kimlikle otomatik lisans 
 Backend ve etkilenen istemciler kapalıyken `Discord/` içinde:
 
 ```text
-bun migrateHwid.js ESKI_HWID YENI_HWID
-bun migrateHwid.js ESKI_HWID YENI_HWID --apply
+node migrateHwid.js ESKI_HWID YENI_HWID
+node migrateHwid.js ESKI_HWID YENI_HWID --apply
 ```
 
 İlk komut yalnızca planı gösterir. İkinci komut lisansı, Discord bağlantısını, kişiye özel karşılama ayarlarını ve ilgili kayıtları tek veritabanı işlemiyle taşır. Yeni kimlikte ayar veya bağlantı varsa üzerine yazmaz. Birden fazla Discord sunucusuna bağlı eski kimliklerde önce belirsizlik giderilmelidir. Bu araç canlı veritabanında otomatik çalıştırılmaz.
@@ -52,7 +52,7 @@ Kalıcı olarak reddedilen 4xx sonuçları `.json.failed` dosyasında korunur; d
 
 Backend `war_result_receipts` tablosunu başlangıçta oluşturur. Teslim edilen savaş kimlikleri yeniden başlatmada da hatırlanır. Gönderim sırasında bağlantı kopup teslim belirsiz kalırsa, yeniden göndermek yerine Discord kanalının son 100 mesajında sabit sonuç işareti aranır. Bulunamazsa kayıt beklemede korunur; otomatik ikinci mesaj gönderilmez. Bu durumda kanal geçmişi/izinleri ve kayıt elle kontrol edilmelidir. Botun savaş kanalındaki mesaj geçmişini okuyabilmesi gerekir.
 
-Backend testleri: `bun run test` veya `npm run test:node`. `warResultDelivery.selftest.js`, sahte MySQL ve Discord ile yeniden açılış, bot izolasyonu, belirsiz teslim, geçmişten doğrulama ve güvenli yeniden denemeyi sınar.
+Backend testleri: `Discord/` içinde `npm test`. `warResultDelivery.selftest.js`, sahte MySQL ve Discord ile yeniden açılış, bot izolasyonu, belirsiz teslim, geçmişten doğrulama ve güvenli yeniden denemeyi sınar.
 
 ## Tek yerden ayarlar
 

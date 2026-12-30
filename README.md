@@ -30,7 +30,7 @@ RakSAMP, **UIF (United Islands Freeroam)** sunucusu için geliştirilmiş otomat
 ## 🚀 Kurulum
 
 1. **MySQL** — `raksamp` veritabanı oluştur (`Discord/schema.sql`), tablolar otomatik kurulur.
-2. **Backend** — `Discord/.env.example` dosyasını `.env` olarak kopyala, gizli değerleri ayarla ve `Discord/` klasöründe `bun .` ile başlat. Bot tokenı ve `RAKSAMP_AES_SECRET` zorunludur; AES anahtarı en az 32 karakter olmalıdır.
+2. **Backend** — `Discord/.env.example` dosyasını `.env` olarak kopyala, gizli değerleri ayarla. `Discord/` klasöründe bir kez `npm ci` çalıştır, sonra `node server.js` ile başlat (Node.js 22 veya üstü). Windows PowerShell "running scripts is disabled" derse `npm.cmd ci` yaz. Bot tokenı ve `RAKSAMP_AES_SECRET` zorunludur; AES anahtarı en az 32 karakter olmalıdır.
 3. **Client** — `client/bin/RakSAMPClient.exe` çalıştır:
    - `RakSAMPClient.xml` — sunucu adresi, bot ismi (`hakixld`), `normal_pos` spawn pozisyonu.
    - İlk açılışta konsola `/login <şifre>` yazarak hesaba gir (sunucu oturumu sonra hatırlar).
@@ -45,7 +45,7 @@ RakSAMP, **UIF (United Islands Freeroam)** sunucusu için geliştirilmiş otomat
 
 Backend varsayılan olarak yalnızca kendi bilgisayarını dinler (`HOST=127.0.0.1`). Client'lar başka makinedeyse `.env` içinde `HOST=0.0.0.0` yap ve portu güvenlik duvarında yalnızca o adreslere aç. Trafik varsayılan olarak düz HTTP'dir. İnternetten geçiyorsa HTTPS'i aç:
 
-1. `Discord/` içinde `bun make-certificate.js <sunucunun IP'si veya adı>` çalıştır. `tls/backend.crt` ve gizli `tls/backend.key` oluşur.
+1. `Discord/` içinde `node make-certificate.js <sunucunun IP'si veya adı>` çalıştır. `tls/backend.crt` ve gizli `tls/backend.key` oluşur.
 2. Komutun yazdığı `TLS_CERT_FILE` ve `TLS_KEY_FILE` satırlarını `.env` dosyasına ekle, backend'i yeniden başlat.
 3. Her client'ın `RakSAMPClient.xml` dosyasında `backend_url="https://<adres>:3001"` ve `backend_certificate="<SHA-256>"` yaz.
 
@@ -54,6 +54,7 @@ Client yalnızca bu sertifikayı kabul eder; başka sertifika görürse cihaz an
 ### Eski sürümden geçiş
 
 - Backend ve client'ı **birlikte** güncelle: eski client yeni backend'e bağlanamaz (HTTP 426), eski backend'de de yeni client'ın kullandığı adresler yoktur.
+- Güncellemeden sonra `Discord/` içinde `npm ci` çalıştır; backend `node server.js` ile başlar.
 - Onaylı cihazlar yeniden onay istemez; ilk bağlantıda cihaz anahtarı kaydedilir. Bu yüzden güncellemeden sonra kendi client'larını hemen başlat.
 - Yeni tablolar ve kolonlar backend açılışında kendiliğinden eklenir; yine de önce yedek al.
 
@@ -73,7 +74,7 @@ Yalnızca Sunucuyu Yönet yetkisi olanlar girebilir; yetkisi alınan kişinin ot
 ### Çökünce kendiliğinden yeniden başlatma
 
 - **Client:** exe'yi açmak yerine `client/Watch-RakSAMPClient.ps1` dosyasını çalıştır (sağ tık → PowerShell ile çalıştır). Client çökerse, iki dakika donarsa veya backend'e ulaşamazsa yeniden başlatır; arada 10 saniyeden 5 dakikaya kadar artan süre bekler.
-- **Backend:** `Discord/` içinde `bun .` yerine `bun supervise.js`.
+- **Backend:** `Discord/` içinde `node server.js` yerine `node supervise.js`.
 - Client penceresini kapatırsan izleme de biter. Betiğin penceresinde `Ctrl+C` yalnızca izlemeyi bitirir, client açık kalır. Görev Yöneticisi'nden sonlandırmak çökme sayılır ve client yeniden açılır.
 - Üst üste 10 hızlı çökmede betik vazgeçer. Cihaz onayı, güncelleme veya ayar hatası gerekiyorsa beklemeden durur; nedenini `client/bin/logs/watch.log` dosyasına yazar.
 - Betik `client/bin/logs` içindeki en yeni 10 çökme dosyasını (`.dmp`) tutar, eskilerini siler (`-KeepDumps 0` hepsini tutar).

@@ -1,6 +1,6 @@
 param(
     [string]$MySqlBase = 'C:/Program Files/MySQL/MySQL Server 8.4',
-    [string]$Runtime = 'bun',
+    [string]$Runtime = 'node',
     [string[]]$AdditionalBackendRoots = @()
 )
 $ErrorActionPreference = 'Stop'

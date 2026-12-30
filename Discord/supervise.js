@@ -1,4 +1,4 @@
-// Keeps the backend running: `node supervise.js` (or `bun supervise.js`) instead of `node server.js`.
+// Keeps the backend running: `node supervise.js` instead of `node server.js`.
 // A crash starts it again after a wait that doubles each time; Ctrl+C ends both.
 const { spawn } = require('child_process');
 const path = require('path');

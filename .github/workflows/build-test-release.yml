@@ -36,13 +36,13 @@ jobs:
         working-directory: Discord
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
         with:
-          bun-version: 1.4.4
-      - run: bun install --frozen-lockfile
-      - run: bun run test
+          node-version: 24
+      - run: npm ci
+      - run: npm test
       - name: Real MySQL integration
-        run: bun run test:mysql
+        run: npm run test:mysql
         env:
           TEST_MYSQL_URL: mysql://root:raksamp-test@127.0.0.1:3306
   client:

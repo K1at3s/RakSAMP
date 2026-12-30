@@ -2,6 +2,7 @@
 
 ## Türkçe
 **Backend ve client birlikte güncellenmeli.** Ayrıntı: README → "Eski sürümden geçiş".
+Backend artık Bun yerine Node.js (22 veya üstü) ile çalıştırılır: `Discord/` içinde `npm ci`, sonra `node server.js`.
 
 ### Yeni
 - **Pencere (Dear ImGui)**: canlı log, zone listesi ve haritası, üye listesi, savaş sayacı, ışınlanma noktaları, ayarlar ve araçlar.
@@ -36,6 +37,7 @@
 
 ## English
 **Update the backend and the client together.** Details: README_EN → "Upgrading".
+The backend is now run with Node.js (22 or newer) instead of Bun: `npm ci`, then `node server.js` in `Discord/`.
 
 ### New
 - **Window (Dear ImGui)**: live log, zone list and map, member list, war clock, teleports, settings and tools.

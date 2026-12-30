@@ -30,7 +30,7 @@ RakSAMP is an automated group bot for the **UIF (United Islands Freeroam)** serv
 ## 🚀 Setup
 
 1. **MySQL** — create the `raksamp` database (`Discord/schema.sql`); tables are created automatically.
-2. **Backend** — copy `Discord/.env.example` to `.env`, set the secret values, then start with `bun .` in `Discord/`. The bot token and `RAKSAMP_AES_SECRET` are required; the AES secret must be at least 32 characters.
+2. **Backend** — copy `Discord/.env.example` to `.env`, set the secret values. In `Discord/` run `npm ci` once, then start with `node server.js` (Node.js 22 or newer). If Windows PowerShell says "running scripts is disabled", type `npm.cmd ci`. The bot token and `RAKSAMP_AES_SECRET` are required; the AES secret must be at least 32 characters.
 3. **Client** — run `client/bin/RakSAMPClient.exe`:
    - `RakSAMPClient.xml` — server address, bot name (`hakixld`), `normal_pos` spawn position.
    - On first launch, log in by typing `/login <password>` in the console (the server session is remembered afterwards).
@@ -45,7 +45,7 @@ Update and rollback instructions are included with every release. The bundled `U
 
 By default the backend listens on its own computer only (`HOST=127.0.0.1`). If clients run elsewhere, set `HOST=0.0.0.0` in `.env` and open the port in the firewall for their addresses only. The traffic is plain HTTP by default. Turn on HTTPS when it crosses the internet:
 
-1. Run `bun make-certificate.js <IP or name of the server>` in `Discord/`. It creates `tls/backend.crt` and the secret `tls/backend.key`.
+1. Run `node make-certificate.js <IP or name of the server>` in `Discord/`. It creates `tls/backend.crt` and the secret `tls/backend.key`.
 2. Add the `TLS_CERT_FILE` and `TLS_KEY_FILE` lines it prints to `.env` and restart the backend.
 3. In `RakSAMPClient.xml` of every client set `backend_url="https://<address>:3001"` and `backend_certificate="<SHA-256>"`.
 
@@ -54,6 +54,7 @@ The client accepts this certificate only; when it sees another one it stops befo
 ### Upgrading
 
 - Update the backend and the client **together**: an old client cannot connect to the new backend (HTTP 426), and an old backend lacks routes the new client uses.
+- Run `npm ci` in `Discord/` after updating; the backend starts with `node server.js`.
 - Approved devices need no new approval; their device key is stored on the first connection. Start your own clients right after the update.
 - New tables and columns are added when the backend starts; take a backup first anyway.
 
@@ -73,7 +74,7 @@ With `BACKUP_HOUR=5` in `.env` the backend writes a backup to `Discord/backups/`
 ### Restarting after a crash
 
 - **Client:** run `client/Watch-RakSAMPClient.ps1` instead of the exe (right click → Run with PowerShell). It starts the client again when it crashes, hangs for two minutes or cannot reach the backend, waiting from 10 seconds up to 5 minutes in between.
-- **Backend:** `bun supervise.js` instead of `bun .` in `Discord/`.
+- **Backend:** `node supervise.js` instead of `node server.js` in `Discord/`.
 - Closing the client window ends the watch too. `Ctrl+C` in the script's window ends only the watch and leaves the client open. Ending the client in Task Manager counts as a crash, so it is started again.
 - The script gives up after 10 quick crashes in a row. When a device approval, an update or a settings fix is needed it stops at once and writes the reason to `client/bin/logs/watch.log`.
 - It keeps the 10 newest crash files (`.dmp`) in `client/bin/logs` and deletes older ones (`-KeepDumps 0` keeps all).

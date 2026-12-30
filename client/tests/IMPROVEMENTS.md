@@ -4,7 +4,7 @@ Bu çalışma UIF ve Oasis için ayrı ayrı uygulanır. Canlı oyun sunucusu te
 
 ## Backend testleri
 
-`Discord/` içinde `bun run test` tam selftest paketini çalıştırır. Gerçek SQL testi için `bun run test:mysql` kullanılır; `TEST_MYSQL_URL` açıkça verilmelidir. Test, uygulamanın `config.js` dosyasını okumaz. Kendine ait rastgele `raksamp_test_...` şemasını oluşturur ve sonunda kaldırır.
+`Discord/` içinde `npm test` tam selftest paketini çalıştırır. Gerçek SQL testi için `npm run test:mysql` kullanılır; `TEST_MYSQL_URL` açıkça verilmelidir. Test, uygulamanın `config.js` dosyasını okumaz. Kendine ait rastgele `raksamp_test_...` şemasını oluşturur ve sonunda kaldırır.
 
 Windows'ta ayrı bir MySQL sürecini geçici veri dizini ve boş yerel portla başlatmak için:
 
