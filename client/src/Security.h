@@ -5,7 +5,7 @@
 #include <vector>
 #include <functional>
 
-// K??resel De?si?skenler
+// Küresel Değişkenler
 extern std::string g_myHWID;
 extern std::string g_sessionToken;
 extern std::string g_commandPrefix;
@@ -38,7 +38,7 @@ void ResetPlayerCache();
 extern bool g_waitingForGst;
 extern unsigned long g_gstReqTime;
 extern char g_szNickName[32];
-// /admins k?pr??s?? (Discord /admins slash komutu)
+// /admins köprüsü (Discord /admins slash komutu)
 extern bool g_waitingForAdmins;
 extern unsigned long g_adminsReqTime;
 extern std::string g_adminsRequesterId;
@@ -112,7 +112,7 @@ bool IsGmembersPermissionSearchComplete();
 void GmembersReset();
 void ProcessGhpHarvestStep();
 bool OnGStatsResultForHarvest(const char *szInfo);
-// Cache + grup renklerini backend'e (MySQL) yazar; main loop 60 sn'de bir ?ga?s??r??r
+// Cache + grup renklerini backend'e (MySQL) yazar; main loop 60 sn'de bir çağırır
 void ProcessDbSync();
 void StartFrRetry();
 void ProcessFrRetry();

@@ -1,6 +1,6 @@
-﻿// Veri katman─▒ k├Âpr├╝s├╝: yaln─▒zca MySQL/ProxySQL (Mongo katman─▒ kald─▒r─▒ld─▒).
+﻿// Veri katmanı köprüsü: yalnızca MySQL/ProxySQL (Mongo katmanı kaldırıldı).
 // mongoose-uyumlu minimal API: findOne / create / findOneAndUpdate( $set|$addToSet|$pull ) + instance.save()
-// Kapsam: yaln─▒zca kodun 8 slash komut dosyas─▒ + guildUtils + server.js'te KULLANDI─SI ┼sekiller.
+// Kapsam: yalnızca kodun 8 slash komut dosyası + guildUtils + server.js'te KULLANDIĞI şekiller.
 const config = require('./config');
 
 let pool = null;
@@ -112,7 +112,7 @@ function makeModel(table, def) {
                 if (opts.setDefaultsOnInsert !== false && opts.setDefaultsOnInsert !== true) {}
             }
             for (const [op, fields] of Object.entries(update || {})) {
-                // mongoose uyumlulu─su: operat├Ârs├╝z bare field ({ isApproved: true }) = $set
+                // mongoose uyumluluğu: operatörsüz bare field ({ isApproved: true }) = $set
                 if (!op.startsWith('$')) {
                     for (const [k, v] of Object.entries(update)) inst[k] = v;
                     break;
@@ -141,7 +141,7 @@ function ensurePool() {
 
 async function init() {
     const p = ensurePool();
-    // ┼sema bootstrap'─▒: bo┼s DB'de ilk a├g─▒l─▒┼sta tablolar─▒ kurar (schema.sql ile ayn─▒)
+    // şema bootstrap'ı: boş DB'de ilk açılışta tabloları kurar (schema.sql ile aynı)
     for (const def of Object.values(registry)) {
         const cols = Object.entries(def.fields).map(([, c]) => {
             const t = c.type === 'json' ? 'TEXT' : c.type === 'int' ? 'TINYINT' : 'VARCHAR(255)';
@@ -149,7 +149,7 @@ async function init() {
         });
         await p.execute(`CREATE TABLE IF NOT EXISTS ${def.table} (${cols.join(', ')})`);
     }
-    // client push tablolar─▒ (oyuncu cache + grup renkleri)
+    // client push tabloları (oyuncu cache + grup renkleri)
     await p.execute(`CREATE TABLE IF NOT EXISTS players (
         id INT PRIMARY KEY,
         name VARCHAR(64) NULL,
@@ -200,7 +200,7 @@ async function init() {
     await p.execute(`ALTER TABLE guilds ADD COLUMN category_id VARCHAR(255) NULL`).catch(() => {});
     // Welcome Discord kanali kaldirildi (welcome oyun ici kalir) — eski kolon DB'den duser.
     await p.execute(`ALTER TABLE guilds DROP COLUMN welcome_channel_id`).catch(() => {});
-    // Index se├gici ekleme yok
+    // Index seçici ekleme yok
     // Admin loglari: oyun ici "ADMIN: X banned/muted/kicked/disarmed Y(id) ..." yakalamasi
     await p.execute(`CREATE TABLE IF NOT EXISTS admin_logs (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -312,13 +312,13 @@ async function init() {
     return p;
 }
 
-// Ham SQL: server.js route'lar─▒ do─srudan kullan─▒r.
+// Ham SQL: server.js route'ları doğrudan kullanır.
 async function execute(sql, vals) {
     const [rows] = await ensurePool().execute(sql, vals);
     return rows;
 }
 
-// Batch INSERT ... VALUES ? i├gin (mysql2'de bu ┼sekil yaln─▒zca query()'de ├gal─▒┼s─▒r)
+// Batch INSERT ... VALUES ? için (mysql2'de bu şekil yalnızca query()'de çalışır)
 async function query(sql, vals) {
     const [rows] = await ensurePool().query(sql, vals);
     return rows;

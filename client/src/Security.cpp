@@ -99,10 +99,10 @@ bool g_isEngineActive = false;
 bool g_waitingForGStats = false;
 unsigned long g_gstatsReqTime = 0;
 // true = /gstats,/stats (ID dialogunda otomatik bos submit -> kendi grubu)
-// false = /astats (kullan�c� account ID girer)
+// false = /astats (kullanıcı account ID girer)
 bool g_gstatsAutoSubmit = true;
 bool g_gstatsSentFirst = false;
-// Discord slash komutundan gelen requesterId: sonuc o kullan�c�ya reply olarak g�nderilir
+// Discord slash komutundan gelen requesterId: sonuc o kullanıcıya reply olarak gönderilir
 std::string g_gstatsRequesterId = "";
 // Komut parametresi (/gstats 5, /stats 5, /astats 5 gibi) - ID dialogu submit'inde kullanilir
 std::string g_gstatsInput = "";
@@ -121,7 +121,7 @@ std::string g_adminsRequesterId = "";
 bool g_groupChatEnabled = false;
 int g_bridgeSuppressEcho = 0;
 std::string g_welcomeMessage = "";
-bool g_welcomeEnabled = true;   // ?greet a��k/kapal� (backend welcome_enabled kopyasi)
+bool g_welcomeEnabled = true;   // ?greet açık/kapalı (backend welcome_enabled kopyasi)
 // Bot mesaj dili: false=English (varsayilan), true=Turkce. Mongo'dan (Guild.lang) gelir.
 bool g_langTurkish = false;
 
@@ -141,7 +141,7 @@ void CopyToClipboard(const std::string& text) {
     }
 }
 
-// 2. HWID ├£retimi (CPU ID + Vol Serial)
+// 2. HWID Üretimi (CPU ID + Vol Serial)
 std::string GenerateSecureHWID() {
     int cpuinfo[4] = {};
     __cpuid(cpuinfo, 0);
@@ -207,7 +207,7 @@ bool PerformSecurityHandshake(const std::string& serverUrl, const char *nick) {
     return false;
 }
 
-// 4. Oyun i├gi ?w (War Help) - Discord'a @everyone ile yard─▒m ├ga─sr─▒s─▒ g├nder
+// 4. Oyun içi ?w (War Help) - Discord'a @everyone ile yardım çağrısı gönder
 void TriggerWarHelp(const char *playerName) {
     if (!g_isEngineActive || g_sessionToken.empty()) return;
 
@@ -222,14 +222,14 @@ void TriggerWarHelp(const char *playerName) {
     QueueBackend("POST", "/api/warhelp", body.dump(), [generation](const BackendResponse &res) {
     if(generation != s_backendLinkGeneration) return;
     if (res && res->status == 200) {
-        std::cout << "-Uo´©Å [WARHELP] Discord'a yardim cagrisi g�nderildi!\n";
+        std::cout << "[WARHELP] Discord'a yardim cagrisi gonderildi!\n";
     } else {
-        std::cout << "-Uá´©Å [WARHELP] Discord'a g�nderilemedi (HTTP " << (res ? res->status : -1) << ")\n";
+        std::cout << "[WARHELP] Discord'a gonderilemedi (HTTP " << (res ? res->status : -1) << ")\n";
     }
     });
 }
 
-// 5. Oyun i├gi ?discordchat - MongoDB'deki k├pr├╝ durumunu a├g/kapat
+// 5. Oyun içi ?discordchat - MongoDB'deki köprü durumunu aç/kapat
 void ToggleDiscordChat() {
     if (!g_isEngineActive || g_sessionToken.empty()) return;
 
@@ -243,18 +243,18 @@ void ToggleDiscordChat() {
             auto data = json::parse(res->body);
             g_groupChatEnabled = data.value("enabled", false);
             if (g_groupChatEnabled) {
-                std::cout << "­sÆ¼ [GROUPCHAT] Discord grup chat k├pr├╝s├╝ A├cILDI\n";
-                // Oyun icinde dile g�re geri bildirim (Discord'a tekrar gitmesin)
+                std::cout << "[GROUPCHAT] Discord grup chat koprusu ACILDI\n";
+                // Oyun icinde dile göre geri bildirim (Discord'a tekrar gitmesin)
                 g_bridgeSuppressEcho++;
-                sendChat((char *)(g_langTurkish ? "!Discord otomasyonu A�IK." : "!Discord automation enabled"));
+                sendChat((char *)(g_langTurkish ? "!Discord otomasyonu ACIK." : "!Discord automation enabled"));
             } else {
-                std::cout << "­sÆ¼ [GROUPCHAT] Discord grup chat k├pr├╝s├╝ KAPANDI\n";
+                std::cout << "[GROUPCHAT] Discord grup chat koprusu KAPANDI\n";
                 g_bridgeSuppressEcho++;
                 sendChat((char *)(g_langTurkish ? "!Discord otomasyonu KAPALI." : "!Discord automation disabled"));
             }
         } catch (...) {}
     } else {
-        std::cout << "-Uá´©Å [GROUPCHAT] Durum de�i�tirilemedi (HTTP " << (res ? res->status : -1) << ")\n";
+        std::cout << "[GROUPCHAT] Durum degistirilemedi (HTTP " << (res ? res->status : -1) << ")\n";
     }
     });
 }
@@ -341,7 +341,7 @@ void RequestDiscordUnlink(bool groupExit) {
     ProcessDiscordUnlink();
 }
 
-// 6. Oyun -> Discord: grup chat'inde ! ile ba�layan kendi mesaj�mizi ilet
+// 6. Oyun -> Discord: grup chat'inde ! ile başlayan kendi mesajımizi ilet
 void SendGroupChatToDiscord(const char *text, const char *author) {
     if(s_unlinkPending) return;
     if (!g_isEngineActive || g_sessionToken.empty()) return;
@@ -373,7 +373,7 @@ void PollDiscordChat() {
 
     std::string url = "/api/groupchat/poll?hwid=" + g_myHWID;
     // Botun calistigi grubu backend'e bildir (guild kaydina groupName yazilir):
-    // "hakixld botu The Youngster'da" bilgisi buradan gelir (oyun ici otomatik ��renilir).
+    // "hakixld botu The Youngster'da" bilgisi buradan gelir (oyun ici otomatik öğrenilir).
     if (!g_myGroupName.empty()) {
         url += "&group=" + BackendQueryValue(GameChatToUtf8(g_myGroupName.c_str()));
     }
@@ -388,7 +388,7 @@ void PollDiscordChat() {
         g_groupChatEnabled = data.value("enabled", g_groupChatEnabled);
 
         // Bot dilini backend'den senkronla. Backend yalnizca guild bulabildigi
-        // zaman lang g�nderir; guild yoksa alan yoktur ve lokal secim (?tr/?en)
+        // zaman lang gönderir; guild yoksa alan yoktur ve lokal secim (?tr/?en)
         // korunur - backend'in "en" varsayilani ?tr'yi ezmesin.
         if (!s_langPending && data.contains("lang") && data["lang"].is_string()) {
             std::string lang = data["lang"].get<std::string>();
@@ -396,7 +396,7 @@ void PollDiscordChat() {
             if (bTr != g_langTurkish) {
                 g_langTurkish = bTr;
                 SaveLang();
-                std::cout << (g_langTurkish ? "­sîÉ [LANG] Dil: Turkce (backend poll)\n" : "­sîÉ [LANG] Language: English (backend poll)\n");
+                std::cout << (g_langTurkish ? "[LANG] Dil: Turkce (backend poll)\n" : "[LANG] Language: English (backend poll)\n");
             }
         }
 
@@ -410,7 +410,7 @@ void PollDiscordChat() {
                 if (author.empty()) author = "Discord";
 
                 // Oyunda Discord'dan geldigi ve kimin yazdigi belli olsun.
-                // "!" on-eki sunucunun bu mesaj� gruba yonlendirmesini saglar;
+                // "!" on-eki sunucunun bu mesajı gruba yonlendirmesini saglar;
                 // HandleGroupCommand "!!" aradigi icin bu tek "!" Discord'a geri gitmez.
                 std::string snd = "![Discord] " + author + ": " + text;
                 char szBuf[300] = {0};
@@ -440,9 +440,9 @@ void SendGStatsToDiscord(const char *szInfo) {
     QueueBackend("POST", "/api/gstats", body.dump(), [generation](const BackendResponse &res) {
     if(generation != s_backendLinkGeneration) return;
     if (res && res->status == 200) {
-        std::cout << "­sôè [GSTATS] Discord'a g�nderildi!\n";
+        std::cout << "[GSTATS] Discord'a gonderildi!\n";
     } else {
-        std::cout << "-Uá´©Å [GSTATS] G�nderilemedi (HTTP " << (res ? res->status : -1) << ")\n";
+        std::cout << "[GSTATS] Gonderilemedi (HTTP " << (res ? res->status : -1) << ")\n";
     }
 
 
@@ -466,9 +466,9 @@ void SendAdminsToDiscord(const char *szInfo) {
     QueueBackend("POST", "/api/admins", body.dump(), [generation](const BackendResponse &res) {
     if(generation != s_backendLinkGeneration) return;
     if (res && res->status == 200) {
-        std::cout << "­søí´©Å [ADMINS] Discord'a g�nderildi!\n";
+        std::cout << "[ADMINS] Discord'a gonderildi!\n";
     } else {
-        std::cout << "-Uá´©Å [ADMINS] G�nderilemedi (HTTP " << (res ? res->status : -1) << ")\n";
+        std::cout << "[ADMINS] Gonderilemedi (HTTP " << (res ? res->status : -1) << ")\n";
     }
 
 
@@ -476,7 +476,7 @@ void SendAdminsToDiscord(const char *szInfo) {
     g_adminsRequesterId = "";
 }
 
-// 9. Oyun i├gi ?1414 - backup ├ga─sr─▒s─▒ -åÆ backup kanal─▒na @here
+// 9. Oyun içi ?1414 - backup çağrısı -> backup kanalına @here
 void SendBackupCall(const char *playerName) {
     if (!g_isEngineActive || g_sessionToken.empty()) return;
 
@@ -490,14 +490,14 @@ void SendBackupCall(const char *playerName) {
     QueueBackend("POST", "/api/backup", body.dump(), [generation](const BackendResponse &res) {
     if(generation != s_backendLinkGeneration) return;
     if (res && res->status == 200) {
-        std::cout << "­såI [BACKUP] Discord'a backup cagrisi g�nderildi!\n";
+        std::cout << "[BACKUP] Discord'a backup cagrisi gonderildi!\n";
     } else {
-        std::cout << "-Uá´©Å [BACKUP] G�nderilemedi (HTTP " << (res ? res->status : -1) << ")\n";
+        std::cout << "[BACKUP] Gonderilemedi (HTTP " << (res ? res->status : -1) << ")\n";
     }
     });
 }
 
-// 10. Oyun i├gi welcome back - "X logged in" -åÆ welcome kanal─▒na embed
+// 10. Oyun içi welcome back - "X logged in" -> welcome kanalına embed
 void SendWelcomeBack(const char *playerName) {
     if (!g_isEngineActive || g_sessionToken.empty()) return;
     if (playerName == NULL) return;
@@ -516,19 +516,19 @@ void SendWelcomeBack(const char *playerName) {
         try {
             auto data = json::parse(res->body);
             if (data.contains("enabled") && !data.value("enabled", true)) {
-                std::cout << "Welcome back mesajlari kapal�, bildirim atlandi.\n";
+                std::cout << "Welcome back mesajlari kapali, bildirim atlandi.\n";
             }
         } catch (...) {}
-        std::cout << "­sæï [WELCOME] Discord'a welcome back g�nderildi!\n";
+        std::cout << "[WELCOME] Discord'a welcome back gonderildi!\n";
     } else {
-        std::cout << "-Uá´©Å [WELCOME] G�nderilemedi (HTTP " << (res ? res->status : -1) << ")\n";
+        std::cout << "[WELCOME] Gonderilemedi (HTTP " << (res ? res->status : -1) << ")\n";
     }
     });
 }
 
-// 11a. ?greet - welcome back bildirimlerini a├g/kapat (DB'de saklanir).
+// 11a. ?greet - welcome back bildirimlerini aç/kapat (DB'de saklanir).
 // bForceOnOff: -1 = toggle, 0 = off'a zorla, 1 = on'a zorla.
-// Sonuc GRUPTA duyurulur (kullan�c�: "a��k mi kapal� mi diye mesaj atmiyor").
+// Sonuc GRUPTA duyurulur (kullanıcı: "açık mi kapalı mi diye mesaj atmiyor").
 void ToggleWelcomeBackEx(int force) {
     if(!g_isEngineActive || g_sessionToken.empty()) return;
     json body = {{"hwid", g_myHWID}};
@@ -543,7 +543,7 @@ void ToggleWelcomeBackEx(int force) {
     });
 }
 
-// 11b. ?welcomemsg <mesaj> - ki┼siye ├zel welcome mesaj─▒ ayarla (MongoDB'de saklan─▒r)
+// 11b. ?welcomemsg <mesaj> - kişiye özel welcome mesajı ayarla (MongoDB'de saklanır)
 void SetWelcomePerUser(const char *target, const char *message) {
     if(!g_isEngineActive || !target || !*target) return;
     json body = {{"hwid", g_myHWID}, {"target", target}, {"message", message ? message : ""}};
@@ -578,10 +578,10 @@ void SetWelcomeMessage(const char *message) {
         try {
             auto data = json::parse(res->body);
             g_welcomeMessage = data.value("welcomeMessage", g_welcomeMessage);
-            std::cout << "-£ë´©Å [WELCOME] Kisisele welcome mesaj� ayarlandi: " << g_welcomeMessage << "\n";
+            std::cout << "[WELCOME] Kisisele welcome mesaji ayarlandi: " << g_welcomeMessage << "\n";
         } catch (...) {}
     } else {
-        std::cout << "-Uá´©Å [WELCOME] Mesaj ayarlanamadi (HTTP " << (res ? res->status : -1) << ")\n";
+        std::cout << "[WELCOME] Mesaj ayarlanamadi (HTTP " << (res ? res->status : -1) << ")\n";
     }
     });
 }
@@ -611,7 +611,7 @@ void RefreshWelcomeState() {
     }, "RefreshWelcomeState");
 }
 
-// 12. Discord -> Oyun: /send ve /gstats komutlar�ni kuyruktan cekip oyunda calistir (2 sn'de bir)
+// 12. Discord -> Oyun: /send ve /gstats komutlarıni kuyruktan cekip oyunda calistir (2 sn'de bir)
 // Retry acknowledgements in order if the local backend is temporarily unavailable.
 static std::vector<json> s_commandStatusOutbox;
 static bool s_statusInFlight = false;
@@ -662,13 +662,13 @@ static void ExecuteDiscordCommand(const json &c) {
                     g_gstatsRequesterId = requesterId;
                     g_gstatsSentFirst = false;
                     g_gstatsAutoSubmit = true;
-                    std::cout << "­sôè [COMMAND] Discord'dan /gstats istendi (" << RedactLogSecrets(cmd) << ")\n";
+                    std::cout << "[COMMAND] Discord'dan /gstats istendi (" << RedactLogSecrets(cmd) << ")\n";
                     sendServerCommand((char *)cmd.c_str());
                 } else if (type == "admins") {
                     g_waitingForAdmins = true;
                     g_adminsReqTime = ClientTick();
                     g_adminsRequesterId = requesterId;
-                    std::cout << "­søí´©Å [COMMAND] Discord'dan /admins istendi (" << RedactLogSecrets(cmd) << ")\n";
+                    std::cout << "[COMMAND] Discord'dan /admins istendi (" << RedactLogSecrets(cmd) << ")\n";
                     sendServerCommand((char *)cmd.c_str());
                 } else if (type == "grole") {
                     std::string target = c.value("target", "");
@@ -680,11 +680,11 @@ static void ExecuteDiscordCommand(const json &c) {
                         else if(sscanf(cmd.c_str(), "%63s %63[^\r\n]", t, r)==2){ target=t; role=r; }
                     }
                     if(!target.empty() && !role.empty()){
-                        std::cout << "­sæñ [COMMAND] Discord'dan /grole otomasyonu: " << target << " -> " << role << "\n";
+                        std::cout << "[COMMAND] Discord'dan /grole otomasyonu: " << target << " -> " << role << "\n";
                         if(BeginDiscordGroupCommand("grole", requesterId.c_str(), target.c_str(), role.c_str()))
                             StartGrole(target.c_str(), role.c_str(), requesterId.c_str());
                     } else if(!cmd.empty()){
-                        std::cout << "­sæñ [COMMAND] Discord'dan /grole direk: " << RedactLogSecrets(cmd) << "\n";
+                        std::cout << "[COMMAND] Discord'dan /grole direk: " << RedactLogSecrets(cmd) << "\n";
                         sendServerCommand((char *)cmd.c_str());
                     }
                 } else if (type == "grank") {
@@ -696,11 +696,11 @@ static void ExecuteDiscordCommand(const json &c) {
                         else if(sscanf(cmd.c_str(), "%63s %63[^\r\n]", t, r)==2){ target=t; rank=r; }
                     }
                     if(!target.empty() && !rank.empty()){
-                        std::cout << "­sÅÀ´©Å [COMMAND] Discord'dan /grank otomasyonu: " << target << " -> " << rank << "\n";
+                        std::cout << "[COMMAND] Discord'dan /grank otomasyonu: " << target << " -> " << rank << "\n";
                         if(BeginDiscordGroupCommand("grank", requesterId.c_str(), target.c_str(), rank.c_str()))
                             StartGrank(target.c_str(), rank.c_str(), requesterId.c_str());
                     } else if(!cmd.empty()){
-                        std::cout << "­sÅÀ´©Å [COMMAND] Discord'dan /grank direk: " << RedactLogSecrets(cmd) << "\n";
+                        std::cout << "[COMMAND] Discord'dan /grank direk: " << RedactLogSecrets(cmd) << "\n";
                         sendServerCommand((char *)cmd.c_str());
                     }
                 } else if (type == "ginvite") {
@@ -744,13 +744,13 @@ static void ExecuteDiscordCommand(const json &c) {
                     std::string requesterId = c.value("requesterId", "");
                     std::string guildId = c.value("guildId", "");
                     std::string hwid2 = c.value("hwid", "");
-                    std::cout << "­sæÑ [COMMAND] Discord'dan /grole list istendi (req=" << requesterId.substr(0,6) << ")\n";
+                    std::cout << "[COMMAND] Discord'dan /grole list istendi (req=" << requesterId.substr(0,6) << ")\n";
                     StartGroleList(requesterId.c_str(), guildId.c_str(), hwid2.c_str());
                 } else if (type == "grank_list") {
                     std::string requesterId = c.value("requesterId", "");
                     std::string guildId = c.value("guildId", "");
                     std::string hwid2 = c.value("hwid", "");
-                    std::cout << "­sæÑ [COMMAND] Discord'dan /grank list istendi (req=" << requesterId.substr(0,6) << ")\n";
+                    std::cout << "[COMMAND] Discord'dan /grank list istendi (req=" << requesterId.substr(0,6) << ")\n";
                     StartGrankList(requesterId.c_str(), guildId.c_str(), hwid2.c_str());
                 } else if (type == "get_status") {
                     SendRemoteReport(requesterId, "status", true, GetAutoStatusJson());
@@ -762,7 +762,7 @@ static void ExecuteDiscordCommand(const json &c) {
                     const bool applied = c.contains("json") && c["json"].is_string() && UpdateSettingsFromJson(c["json"].get<std::string>());
                     SendRemoteReport(requesterId, "settings", applied, applied ? GetSettingsJson() : std::string("invalid settings"));
                 } else if (!cmd.empty()) {
-                    std::cout << "­sÄ« [COMMAND] Discord'dan komut geldi: " << RedactLogSecrets(cmd) << "\n";
+                    std::cout << "[COMMAND] Discord'dan komut geldi: " << RedactLogSecrets(cmd) << "\n";
                     RunCommand((char *)cmd.c_str(), 1);
                 }
 }

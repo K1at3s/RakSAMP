@@ -4,7 +4,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <conio.h> // need sum co�os and vaginas
+#include <conio.h>
 #include <winsock2.h>
 #include <windows.h>
 #include <time.h>

@@ -27,9 +27,9 @@ static DWORD s_lastWarScoreCellAt = 0;
 
 #include <cmath>   // json.hpp'nin std::isfinite gereksinimi
 #include <math.h>
-#undef isfinite    // MSVC math.h makrosu std::isfinite'i k�rar (Security.cpp'de sorun yok; burada main.h getiriyor)
+#undef isfinite    // MSVC math.h makrosu std::isfinite'i kırar (Security.cpp'de sorun yok; burada main.h getiriyor)
 #include <stdio.h>
-#undef snprintf    // MSVC stdio.h makrosu std::snprintf'i k�rar
+#undef snprintf    // MSVC stdio.h makrosu std::snprintf'i kırar
 #undef vsnprintf
 #include "httplib.h"
 #include "json.hpp"
@@ -70,24 +70,24 @@ static DWORD g_zwLearnTick = 0;
 static DWORD g_lastGztTime = 0;
 static int g_knownGroupMembers[MAX_PLAYERS];
 
-// Zone war s�resi: sabit 10 dk (sunucu kural�). ?gzt kalan s�reyi bundan hesaplar;
-// "Type /gz2 to join" bildirimi sava-s�n ba-slang�-g an�d�r (g_zoneWarStartTick).
+// Zone war süresi: sabit 10 dk (sunucu kuralı). ?gzt kalan süreyi bundan hesaplar;
+// "Type /gz2 to join" bildirimi savaşın başlangıç anıdır (g_zoneWarStartTick).
 #define ZONE_WAR_TOTAL_MS 600000
-#define KILL_LIST_CAPTURE_WINDOW_MS 90000 // sonu-g textdraw'lar� i-gin toplama penceresi (son 60 sn giri? + bitis textdraw'lari)
+#define KILL_LIST_CAPTURE_WINDOW_MS 90000 // sonuç textdraw'ları için toplama penceresi (son 60 sn giriş + bitis textdraw'lari)
 static DWORD g_zoneWarStartTick = 0;
 
-// Kill list yakalay�c� durumu (GZ sonucu textdraw'lar� -> dosya + Discord).
-// Kill-list textdraw'lari sadece GZ -░-c-░NDEK-░LERE gelir; bot son 00:02'de /gz2 ile girer ve kalir.
+// Kill list yakalayıcı durumu (GZ sonucu textdraw'ları -> dosya + Discord).
+// Kill-list textdraw'lari sadece GZ İÇİNDEKİLERE gelir; bot son 00:02'de /gz2 ile girer ve kalir.
 static bool g_zwCapturingKillList = false;  // textdraw toplama aktif mi
-static bool g_zwKillListSent = false;       // sonu-g zaten g-nderildi mi
-static DWORD g_zwCaptureStart = 0;          // toplama ba-slang�c�
+static bool g_zwKillListSent = false;       // sonuç zaten gönderildi mi
+static DWORD g_zwCaptureStart = 0;          // toplama başlangıcı
 static DWORD g_zwFinalizeAt = 0;
-static DWORD g_zwEmptyFinalizeSince = 0; // bos finalize ilk gorulme zamani (retry/give-up)            // savas bitisi finalize zamani (wins/loses blo-su kurar)
-static std::string g_zwKillListText;        // birikmi-s sonu-g metni (renk kodlar� korunarak toplan�r, finalize'da ayr�-st�r�l�r)
-static char g_zwWarZone[16] = {0};          // aktif sava-s�n zone no'su ("146"); 60 sn'lik tekrar duyurusu bununla elenir
+static DWORD g_zwEmptyFinalizeSince = 0; // bos finalize ilk gorulme zamani (retry/give-up)            // savas bitisi finalize zamani (wins/loses bloğu kurar)
+static std::string g_zwKillListText;        // birikmiş sonuç metni (renk kodları korunarak toplanır, finalize'da ayrıştırılır)
+static char g_zwWarZone[16] = {0};          // aktif savaşın zone no'su ("146"); 60 sn'lik tekrar duyurusu bununla elenir
 static std::string g_zwWarTeamLeft;         // "X vs Y" duyurusundan SOL grup (kirmizi takim)
 static std::string g_zwWarTeamRight;        // "X vs Y" duyurusundan SAG grup (mavi takim)
-static bool g_zwWelcomed[MAX_PLAYERS];      // bu sava-sta oyuncu ba-s�na bir kez welcome (sava-s ba-s�nda s�f�rlan�r)
+static bool g_zwWelcomed[MAX_PLAYERS];      // bu savaşta oyuncu başına bir kez welcome (savaş başında sıfırlanır)
 
 // Kill list textdraw'lari AYRI AYRI gelir: her kolon/satir ayri textdraw (ID 70 "Name",
 // 71 "Kills", 72 "Assists", 73 "Deaths", 74 "Dmg" basliklari Y=80; veri satirlari Y=95+,
@@ -115,26 +115,26 @@ struct WarKill { char szKiller[32]; BYTE weapon; };
 static WarKill g_zwWarKills[WAR_KILL_MAX];
 static int g_zwWarKillCount = 0;
 
-// GZ giri-sleri: sava-s ba-s�nda tak�m rengi --srenmek i-gin k�sa giri-s; son 00:02'de kill-list giri-si.
-static bool   g_zwReturnPending = false;   // k�sa giri-s aktif ([gz2] -> [fr] ile geri d-n�lecek)
+// GZ girişleri: savaş başında takım rengi öğrenmek için kısa giriş; son 00:02'de kill-list girişi.
+static bool   g_zwReturnPending = false;   // kısa giriş aktif ([gz2] -> [fr] ile geri dönülecek)
 static DWORD  g_zwReturnAt = 0;
-static bool   g_zwKillListStay = false;    // kill-list giri-sinde GZ'de kalinir (savas bitince finalize + /fr)
-static bool   g_zwAutoJoinSent = false;    // son 00:02'de /gz2 g-nderildi mi (kill-list i-gin i-geride kal�n�r)
-static bool   g_zwCheckJoinSent = false;   // 09:02 kontrol giri-si yap�ld� m� (sava-s aktif mi diye bakar)
-static unsigned int g_zwMyColor = 0;       // GZ'de bizim tak�m rengi ({RRGGBB}, 0 = bilinmiyor)
+static bool   g_zwKillListStay = false;    // kill-list girişinde GZ'de kalinir (savas bitince finalize + /fr)
+static bool   g_zwAutoJoinSent = false;    // son 00:02'de /gz2 gönderildi mi (kill-list için içeride kalınır)
+static bool   g_zwCheckJoinSent = false;   // 09:02 kontrol girişi yapıldı mı (savaş aktif mi diye bakar)
+static unsigned int g_zwMyColor = 0;       // GZ'de bizim takım rengi ({RRGGBB}, 0 = bilinmiyor)
 // Esir-alma ile grup adi ogrenimi: "ZONE WAR: X takes over zone '# N'" -> zone N'nin
 // sahipligi (RPC 108 ile) guncellenir; o guncellemede X -> zone N esle (pending).
 // (renk teyit pending mekanizmasi kaldirildi - sahiplik ZONE WAR mesajindan
 //  direkt baglanir, renk kullanilmaz)
 
-// Sava-s zamanlay�c� (UIF textdraw ID 60): "~r~~h~4~w~-~b~~h~3 ~n~~w~08:27" -> skor + kalan s�re.
-// Bot GZ i-ginde k�sa giri-slerde (sava-s ba-s� renk --srenme) timer'i de yakalayabilir.
-static DWORD g_warTimerTick = 0;            // son yakalama zaman�
-static int  g_warRemainingSec = -1;         // yakalanan kalan s�re (sn)
+// Savaş zamanlayıcı (UIF textdraw ID 60): "~r~~h~4~w~-~b~~h~3 ~n~~w~08:27" -> skor + kalan süre.
+// Bot GZ içinde kısa girişlerde (savaş başı renk öğrenme) timer'i de yakalayabilir.
+static DWORD g_warTimerTick = 0;            // son yakalama zamanı
+static int  g_warRemainingSec = -1;         // yakalanan kalan süre (sn)
 
-// Gang zone yakalay�c�: UIF zone numaralar� haritan�n �st solundan (Tierra Robada)
-// ba-slayarak #0'dan itibaren s�ral� olu-sturulur -> gang zone ID == zone # kabul edilir.
-// RPC_ScrAddGangZone (108) geldik-ge koordinatlar buraya kaydedilir (?zgo i-gin).
+// Gang zone yakalayıcı: UIF zone numaraları haritanın üst solundan (Tierra Robada)
+// başlayarak #0'dan itibaren sıralı oluşturulur -> gang zone ID == zone # kabul edilir.
+// RPC_ScrAddGangZone (108) geldikçe koordinatlar buraya kaydedilir (?zgo için).
 #define MAX_GANG_ZONES 2048
 // Seconds left in the running war: the captured timer first, else the fixed length. -1 = unknown.
 static int WarRemainingSeconds() {
@@ -165,13 +165,13 @@ static DWORD g_zgoReturnTick = 0;           // geri donus zamani
 static float g_zgoReturnPos[3] = {0, 0, 0}; // donulecek (spawn) pozisyon
 
 // ?gzt: geri sayim duyurulari (YS botu gibi). Esikler SABIT DOSYADAN degil,
-// sava??n gercek suresinden otomatik hesaplanir (kullan?c?: "ilk zaman� -gekip
-// ona g-re ayarla"): yarim nokta + 60/30/10 sn. Sunucu sureyi zaten surekli
+// savaşın gercek suresinden otomatik hesaplanir (kullanıcı: "ilk zamanı çekip
+// ona göre ayarla"): yarim nokta + 60/30/10 sn. Sunucu sureyi zaten surekli
 // veriyor (timer textdraw + Time left mesajlari) - CaptureWarTimer yakalar.
 static int   g_gztCountdownAnnounced = 999;
 static int   g_gztLastRem = -1;          // onceki kontrol anindaki kalan saniye (esik gecisi tespiti)
 static bool  g_warTimerViaTdw = false;    // timer TEXTDRAW'dan mi geldi? (kendi savasimiz
-                                          // GZ'sinde g-r�n�r; uL.Hold'un baska sava?lar icin
+                                          // GZ'sinde görünür; uL.Hold'un baska savaşlar icin
                                           // attigi "Time left:" chat mesajlari sayilmaz -
                                           // yoksa bizde savas yokken geri sayim basliyordu)
 // ?gzt on/off: geri sayim duyurulari acik mi? (varsayilan ON = mevcut davranis)
@@ -768,7 +768,7 @@ void ProcessGmembers()
 static int g_zgoZoneId = -1;                // hedef zone (geri donus bildirimi icin)
 
 // ?zf: /gzinfo asenkron oldugu icin flash paketleri (ScrFlashGangZone -> g_zoneFlash)
-// birka-g yuz ms sonra gelir. Aninda BuildFlashZoneSummary cagirmak BO-S/ESKI veri okur.
+// birkaç yuz ms sonra gelir. Aninda BuildFlashZoneSummary cagirmak BO-S/ESKI veri okur.
 // 1 sn sonra ana donguden cagrilir (ProcessZfFlashSummary).
 static DWORD g_zfFlashAt = 0;               // 0: bekleyen istek yok
 static bool  g_zfFlashPendingFlag = false;  // BuildFlashZoneSummary bir kez calistirilir
@@ -948,7 +948,7 @@ bool g_loginPending = false;           // UIF Login dialogu acik (SAMPRPC extern
 unsigned long g_loginPendingUntil = 0; // login bekleme timeout (10 sn) - dialog hic gelmezse devam et
 static bool  g_zscanAuto = false;      // ?zscan on/off: otomatik aralikli tarama acik mi
 // Komut mutesi (".?zscan sirasinda sunucu /pos//gzinfo mute'lar"): mute textdraw'i
-// g?rununce bir kez reconnect tetikle (ayn� mute penceresinde tekrar etmemesi icin bayrak).
+// görününce bir kez reconnect tetikle (aynı mute penceresinde tekrar etmemesi icin bayrak).
 static bool  g_muteReconnectPending = false;
 // Oyuncu imzasi (id): "Isim(12): mesaj" kalibi - griefer korumasi icin
 // Mute gorunce (cmd + chat) aninda reconnect: mute server-side kalkar, is devam eder.
@@ -1070,7 +1070,7 @@ static int FindZoneByGroupTag(const char *szTag)
 				return zid;
 		return -1;
 	}
-	// Tag e-slesmesi: kac grup bu tag'i tasiyor? (tag'ler temiz saklanir, strip gerekmez)
+	// Tag eşlesmesi: kac grup bu tag'i tasiyor? (tag'ler temiz saklanir, strip gerekmez)
 	int iFirst = -1, iCount = 0;
 	for(int i = 0; i < g_groupColorCount; i++)
 	{
@@ -1237,7 +1237,7 @@ void InitGroupColorsFromDisk()
 	// Kendi grup adi kalici kayit DOSYADA DEGIL - DB'de (bots.group_name).
 	// SyncZscanFromDb acilista DB'den okur, yoksa /stats ile ogrenip yazar.
 	// Zone->sahip haritasi ARTIK DB'de (gangs.zones JSON): acilista LoadGroupsFromDb
-	// geri y�kler (ProcessDbSync tetikler). zones.txt KALDIRILDI - DB tek dogru kaynak.
+	// geri yükler (ProcessDbSync tetikler). zones.txt KALDIRILDI - DB tek dogru kaynak.
 	// Yeniden baslatma sonrasi savas/timer restore: savas bitis ani (sistem tick)
 	// dosyada. ClientTick() sistem uptime'i oldugu icin restart sonrasi da gecerlidir;
 	// bitis ani gecmediyse savas hala suruyor demektir -> kalan sure restore edilir
@@ -1275,7 +1275,7 @@ static char  g_pushReason[256] = {0};
 static int   g_pushRequester = -1;
 // /pm: Discord'dan hedef oyuncuya mesaj + yanit takibi (yanit gelince Discord'a iletilir).
 static bool  g_pmPending = false;
-static char  g_pmTarget[64] = {0};    // hedef (oyuncu adi veya ID - kullan?c? yazdigi gibi)
+static char  g_pmTarget[64] = {0};    // hedef (oyuncu adi veya ID - kullanıcı yazdigi gibi)
 static char  g_pmName[64] = {0};      // cozulen oyuncu ADI (yanit isimle eslesir)
 static int   g_pmId = -1;             // cozulen oyuncu ID (yanit (id) ile eslesir)
 static char  g_pmRequesterId[64] = {0};
@@ -1379,7 +1379,7 @@ void StartPm(const char *target, const char *message, const char *discordUser, c
 {
 	if(!target || !target[0] || !message || !message[0]) return;
 
-	// Mesaj icerigi: "[Discord][kullan?c?]: mesaj" - ozel mesaj olarak gider.
+	// Mesaj icerigi: "[Discord][kullanıcı]: mesaj" - ozel mesaj olarak gider.
 	char szOut[256];
 	_snprintf_s(szOut, sizeof(szOut), _TRUNCATE, "[Discord][%s]: %s",
 		(discordUser && discordUser[0]) ? discordUser : "Discord", message);
@@ -2270,7 +2270,7 @@ static void SyncPlayerCacheToDb()
 	catch(...) {}
 }
 
-// Acilista DB'den BUGUNKU grup+tag+zone haritasini geri y�kler.
+// Acilista DB'den BUGUNKU grup+tag+zone haritasini geri yükler.
 // GET /api/groups sunucu tarafinda DATE(updated_at)=CURDATE() filtreli - dunun
 // verisi otomatik elenir. Tag'ler de buradan gelir.
 // RESTORE TAMAMLANANA KADAR tum DB yazimlari KILITLIDIR (asagidaki bayrak):
@@ -2307,7 +2307,7 @@ static bool LoadGroupsFromDb()
 				else if(gi >= 0 && tag[0] && strcmp(g_groupColors[gi].szTag, tag.c_str()) != 0)
 					strncpy_s(g_groupColors[gi].szTag, sizeof(g_groupColors[0].szTag),
 						tag.c_str(), sizeof(g_groupColors[0].szTag) - 1);
-				// Kalici zone->sahip haritasini geri y�kle
+				// Kalici zone->sahip haritasini geri yükle
 				if(g.contains("zones") && g["zones"].is_array())
 				{
 					for(const auto &zv : g["zones"])
@@ -2325,7 +2325,7 @@ static bool LoadGroupsFromDb()
 		if(iMaxId + 1 > g_zoneCount)
 			g_zoneCount = iMaxId + 1;
 		SaveGroupColors(); // DB'den gelen tagler yerel dosyaya da yazilsin
-		Log("[ZF] DB'den geri y�klendi: %d grup, %d zone sahipligi.", g_groupColorCount, nZones);
+		Log("[ZF] DB'den geri yuklendi: %d grup, %d zone sahipligi.", g_groupColorCount, nZones);
 		return true;
 	}
 	catch(...) { return false; }
@@ -2335,7 +2335,7 @@ static void SyncGroupColorsToDb()
 {
 	// Ogrenilen grup adi + kisa tag + KALICI sahip olunan TUM zone id'ler tek
 	// satir (group_name upsert). Flashing filtresi VAR - DB canli savas haritasi (sonuk zoneler yazilmaz). zones.txt
-	// YOK: DB acilista GET /api/groups ile geri y�klenir (LoadGroupsFromDb).
+	// YOK: DB acilista GET /api/groups ile geri yüklenir (LoadGroupsFromDb).
 	if(!g_isEngineActive || g_sessionToken.empty()) return;
 	// KILIT: DB'den ilk restore tamamlanmadan YAZMA. Bos hafiza ile yazim,
 	// DB'deki zone haritasini silip botu her acilista sifirdan tarama zorluyordu.
@@ -2363,7 +2363,7 @@ static void SyncGroupColorsToDb()
 	catch(...) {}
 }
 
-// Flash'tan dusen zone: kirmizi yanip somneyi birakti (grup rengine dond�). Zone
+// Flash'tan dusen zone: kirmizi yanip somneyi birakti (grup rengine dondü). Zone
 // DB'de kayitli degil (tag gruplara ait); sadece yerel durum sifirlanir ve
 // zones.txt guncellenir.
 void RemoveZoneFromDb(int zid)
@@ -2399,8 +2399,8 @@ static void SyncBotStatusToDb()
 	try
 	{
 		json body = {{"name", g_szNickName}, {"hwid", g_myHWID}, {"data", data}};
-		// groupName YALNIZCA doluyken g?nder: bos g?nderilirse DB deki kayitli
-		// grup adi her acilista silinir, bot yeniden ??renmek zorunda kalir.
+		// groupName YALNIZCA doluyken gönder: bos gönderilirse DB deki kayitli
+		// grup adi her acilista silinir, bot yeniden öğrenmek zorunda kalir.
 		if(!g_myGroupName.empty())
 			body["groupName"] = g_myGroupName;
 		// zscan/gzt/zgrp tercihlerini SADECE DB'den okunduktan SONRA gonder.
@@ -2800,7 +2800,7 @@ void ProcessDbSync(){
         }, "health");
     }
 	// Login beklentisi main.cpp ana dongusunde yonetilir (g_loginPending iken bu
-	// fonksiyon cagrilmaz). Acilis: BUGUNKU grup+tag+zone haritasini DB'den geri y�kle (bir kez, 5 sn
+	// fonksiyon cagrilmaz). Acilis: BUGUNKU grup+tag+zone haritasini DB'den geri yükle (bir kez, 5 sn
 	// aralikli retry). Bu BASARILI OLANA KADAR SyncGroupColorsToDb kilitli -
 	// boylece var olan DB verisi bos push ile silinemez.
 	if(!s_bGroupDbRestored)
@@ -3053,8 +3053,8 @@ void BuildFlashZoneSummary()
 		nItems++;
 	}
 
-	// nItems==0: gorunur bolgede bilinen grup yok - BO-S mesaj atma (bo-s "Flashing
-	// Zones: " gruba gidip "mesaj atm�yor" hissi verir). Bilinmeyen renk varsa
+	// nItems==0: gorunur bolgede bilinen grup yok - BO-S mesaj atma (boş "Flashing
+	// Zones: " gruba gidip "mesaj atmıyor" hissi verir). Bilinmeyen renk varsa
 	// tarama baslat (yalnizca flashing zonelere gider); ogrenilince tekrar ozet atilir.
 	if(nItems == 0)
 	{
@@ -3400,7 +3400,7 @@ static void GangZoneScanGo(int iZone)
 	float fCenterY = (g_zoneMinY[iZone] + g_zoneMaxY[iZone]) / 2.0f;
 	char szCmd[128];
 	sprintf_s(szCmd, sizeof(szCmd), "/pos %.2f %.2f %.2f", fCenterX, fCenterY, ZGO_TELEPORT_Z);
-	// 1. faz: teleport. Sunucu konumu i-sleyene kadar /gzinfo G-ûNDER-░LMEZ -
+	// 1. faz: teleport. Sunucu konumu işleyene kadar /gzinfo GÖNDERİLMEZ -
 	// ayni anda giderse cevap eski konumun zone'unu dondurur (stale zinciri).
 	g_zoneScanWaitingTeleport = true;
 	g_zoneScanDeadline = ClientTick() + ZONE_SCAN_TELEPORT_SYNC_MS;
@@ -3477,11 +3477,11 @@ void StartZoneScan(bool bAuto)
 
 	g_zoneScanIdx = 0;
 	g_zoneScanLastRun = ClientTick(); // oto aralikli tarama icin son baslatma anii
-	Log("[ZF:SCAN] %d zone taramas� basliyor (%s).", g_zoneScanQ, bAuto ? "oto" : "manuel ?zscan");
+	Log("[ZF:SCAN] %d zone taramasi basliyor (%s).", g_zoneScanQ, bAuto ? "oto" : "manuel ?zscan");
 	GangZoneScanGo(g_zoneScanQueue[0]);
 }
 
-// ?zf: mevcut flashing zone'lardan sahibi BILINMEYEN olanlari tek tek ornek se-gip
+// ?zf: mevcut flashing zone'lardan sahibi BILINMEYEN olanlari tek tek ornek seçip
 // teleport + /gzinfo ile ogrenir (YS botu yerine kendi taramamiz). Tarama bitince
 // GangZoneScanNext guncel ozeti tekrar gonderir.
 static void StartFlashScan()
@@ -3999,7 +3999,7 @@ void WorldPlayerDeath(RPCParameters *rpcParams)
 
 // RPC 55 (DeathMessage): SA-MP'in sagdaki kill feed'i. Sunucu HER kill icin tum
 // oyunculara gonderir (FR'deyken bile) - format: BYTE silah, WORD kurban, WORD katil.
-// Sava-s boyunca katil adi + silah ID'si toplanir; Top Weapons finalize'da
+// Savaş boyunca katil adi + silah ID'si toplanir; Top Weapons finalize'da
 // scoreboard uyeleriyle filtrelenip sayilir.
 void ScrDeathMessage(RPCParameters *rpcParams)
 {
@@ -4151,9 +4151,9 @@ void ConnectionRejected(RPCParameters *rpcParams)
 		Log("ConnectionRejected: unknown");
 }
 
-// Sava-s ba-slang�c�nda k�sa GZ giri-si: kendi tak�m rengimizi --srenmek i-gin /gz2,
-// birka-g saniye i-geride kal (skorboard textdraw'lar�nda kendi ad�m�z�n rengi = tak�m rengi),
-// sonra /fr ile freeroam'a geri d-n. /pos bu modda -gal�-smaz; -g�k�-s /fr ile yap�l�r.
+// Savaş başlangıcında kısa GZ girişi: kendi takım rengimizi öğrenmek için /gz2,
+// birkaç saniye içeride kal (skorboard textdraw'larında kendi adımızın rengi = takım rengi),
+// sonra /fr ile freeroam'a geri dön. /pos bu modda çalışmaz; çıkış /fr ile yapılır.
 static void ZwJoinCaptureReturn()
 {
     if(!RuntimeWarMayMove()) return;
@@ -4331,11 +4331,11 @@ void ClientMessage(RPCParameters *rpcParams)
 		// ADLARINI icerir, bazen sadece "Zone: '# N'.  Type /gz2 to join." olur.
 		// Kural: "X vs Y" varsa grubumuz icinde degilse baska grubun savasi, yoksay.
 		// "vs" yoksa mesaj grubumuza ozel gonderilmistir -> bizim savasimiz.
-		// "Type /gz2 to join" bildirimi: sava? duyurusu. KRITIK: sunucu HER grubun
-		// sava? duyurusunu chate yazar. Sadece "ZONE WAR: X vs Y" icinde grubumuz
-		// geciyorsa BIZIM sava?imizdir. Ciplak "Zone: '# N'.  Type /gz2 to join."
-		// tek basina sava? BASLATMAZ (baska grubun sava?i olabilir); yalnizca
-		// bizim sava?imiz AKTIFKEN zone numarasini verir.
+		// "Type /gz2 to join" bildirimi: savaş duyurusu. KRITIK: sunucu HER grubun
+		// savaş duyurusunu chate yazar. Sadece "ZONE WAR: X vs Y" icinde grubumuz
+		// geciyorsa BIZIM savaşimizdir. Ciplak "Zone: '# N'.  Type /gz2 to join."
+		// tek basina savaş BASLATMAZ (baska grubun savaşi olabilir); yalnizca
+		// bizim savaşimiz AKTIFKEN zone numarasini verir.
 		bool bJoinNotice = (strstr(pZoneMsg, "Type /gz2 to join") != NULL);
 		bool bNamedOurWar = false;
 		const char *pVS = strstr(pZoneMsg, " vs ");
@@ -4358,7 +4358,7 @@ void ClientMessage(RPCParameters *rpcParams)
 			if(!bNamedOurWar)
 				Log("[ZONEWAR] Baska grubun sava? duyurusu yoksayildi (%s).", pZoneMsg);
 		}
-		// Ciplak zone prompt u: sava?imiz AKTIFSE zone no sunu guncelle (yoksa yoksay)
+		// Ciplak zone prompt u: savaşimiz AKTIFSE zone no sunu guncelle (yoksa yoksay)
 		// ZSNIP: hedef zonede savas basladi (ciplak zone notice) -> mesaj bazli bekle
 		if(bJoinNotice && !pVS && g_ztkActive)
 		{
@@ -4412,7 +4412,7 @@ void ClientMessage(RPCParameters *rpcParams)
 		if(bNamedOurWar)
 		{
 			// Duyurunun zone'sunu cikar: "Zone: '# 146'." -> "146"
-			// Canli format "Zone: '# 157'" - t�rnak sonrasi bo-sluk olabilir, atla.
+			// Canli format "Zone: '# 157'" - tırnak sonrasi boşluk olabilir, atla.
 			char szZoneTag[16] = {0};
 			const char *pZ = strstr(pZoneMsg, "Zone: '#");
 			if(pZ)
@@ -4425,14 +4425,14 @@ void ClientMessage(RPCParameters *rpcParams)
 			}
 			// Ayni savasin tekrar eden duyurusu: yoksay. (Yoksa g_zoneWarStartTick her
 			// tekrarda sifirlanir ve ?gzt kalan sureyi yanlis hesaplar.) Savas zaten
-			// aktifse gelen her yeni join duyurusu tekrar sayilir; zone tag'i uyu-smuyorsa
+			// aktifse gelen her yeni join duyurusu tekrar sayilir; zone tag'i uyuşmuyorsa
 			// (bos tag dahil) da ayni savasin devami kabul edilir.
 			if(g_inZoneWar && g_zoneWarStartTick != 0
 				&& (!szZoneTag[0] || !strcmp(g_zwWarZone, szZoneTag)))
 			{
 				// Tekrar duyurusu. Bot yeniden basladiysa / oturum ortasinda savasa
 				// denk geldiyse timer hic cekilmemis olabilir (g_warRemainingSec<0):
-				// o zaman kisa GZ giri? yapip timer'� + takim rengini yeniden ??ren.
+				// o zaman kisa GZ giriş yapip timer'ı + takim rengini yeniden öğren.
 				if(g_warRemainingSec < 0 && !g_zwReturnPending)
 				{
 					g_warTimerTick = 0;
@@ -4699,7 +4699,7 @@ void ClientMessage(RPCParameters *rpcParams)
 if(g_zwCapturingKillList && !g_zwKillListSent)
 				{
 					// Bitis textdraw'larini bekle; g_zwReturnPending true kalir,
-					// finalize sonrasi d-n�s (ProcessZoneWarAutoJoin) /fr g?nderir.
+					// finalize sonrasi dönüş (ProcessZoneWarAutoJoin) /fr gönderir.
 					g_zwFinalizeAt = ClientTick() + 3000;
 					Log("[KILLLIST] Savas bitti (%s), GZ'de kalinip sonuc textdraw'lari bekleniyor...", pAction);
 				}
@@ -5714,7 +5714,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 					}
 				}
 			}
-			// --- ?zlist / ?zwho : bulundugu zone bilgisi -åÆ /gzinfo (hangi grup, ne zaman bosalir) ---
+			// --- ?zlist / ?zwho : bulundugu zone bilgisi -> /gzinfo (hangi grup, ne zaman bosalir) ---
 			else if((!strncmp(pGroupMsg, "?zlist", 6) && (pGroupMsg[6] == '\0' || pGroupMsg[6] == ' '))
 			     || (!strncmp(pGroupMsg, "?zwho", 5) && (pGroupMsg[5] == '\0' || pGroupMsg[5] == ' ')))
 			{
@@ -5745,8 +5745,8 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 					// tetikleniyordu; bu hem DB'yi yoruyor hem var olan veriyi karistiriyordu.
 					g_bridgeSuppressEcho++;
 					if(g_inZoneWar)
-						// Savas sirasinda tarama bilin-gli bekletilir (teleport = savas bugu);
-						// kullaniciya S-ûYLE, sessiz no-op olmasin.
+						// Savas sirasinda tarama bilinçli bekletilir (teleport = savas bugu);
+						// kullaniciya SÖYLE, sessiz no-op olmasin.
 						sendChat((char *)LM("!Zone war aktif - tarama savas bitince otomatik baslayacak.",
 							"!Zone war active - scan will start automatically after the war."));
 					else
@@ -6191,8 +6191,8 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 						// spawn'da oldugu gibi bir kez harvest baslatir.
 						g_ghpLastRun = 0;
 						g_ghpLearnedCount = 0;
-						// ?zgrp on A?IK secildi: 60 sn spawn korumasi gectiyse harvest i
-						// HEMEN ba?lat (otomatik kapidan beklemek yerine). Zone taramasi
+						// ?zgrp on AÇIK secildi: 60 sn spawn korumasi gectiyse harvest i
+						// HEMEN başlat (otomatik kapidan beklemek yerine). Zone taramasi
 						// aktifse durdur - yoksa tarama /gzinfo dialogu harvest /gstats
 						// zinciriyle cakisip ikisi de takilirdi.
 						if(g_spawnTick != 0 && (ClientTick() - g_spawnTick) >= 60000 && !g_ghpActive && !g_inZoneWar && !g_zgoActive)
@@ -6229,7 +6229,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 					sendServerCommand((char *)"/groups");
 				}
 			}
-			// --- ?zf <#N> : zone durumu sorgula -åÆ /gzinfo + flashing zone dagilimi ---
+			// --- ?zf <#N> : zone durumu sorgula -> /gzinfo + flashing zone dagilimi ---
 			else if(!strncmp(pGroupMsg, "?zf", 3) && (pGroupMsg[3] == '\0' || pGroupMsg[3] == ' '))
 			{
 				Log("[ZONE] ?zf yakalandi, mevcut flashing verisiyle aninda ozet gonderiliyor.");
@@ -6255,7 +6255,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
 				// /gstats spam'i komut mute riskini artiriyordu, onun yerine bilinmeyen
 				// renkli flashing zonlar ?zgrp ile (elle) cekilir.
 			}
-			// --- ?gz : zone war baslatma -åÆ Discord zonewar kanalina bildirim, 180 sn cooldown (RakGravy ile ayni) ---
+			// --- ?gz : zone war baslatma -> Discord zonewar kanalina bildirim, 180 sn cooldown (RakGravy ile ayni) ---
 			else if(!strncmp(pGroupMsg, "?gz", 3) && (pGroupMsg[3] == '\0' || pGroupMsg[3] == ' '))
 			{
 				DWORD dwNow = ClientTick();
@@ -7133,8 +7133,8 @@ void ScrGameText(RPCParameters *rpcParams)
 	// Komut mutesi gametext olarak da gelir (textdraw yakalamasi yetmez)
 	TriggerMuteReconnect(szMessage, "gametext");
 
-	// "Your group is not in a zone war": bot /gz2 kontrol girdisi g?nderdi ama
-	// sava? yok. Sava? durumunu sifirla ve kontrol etmeyi BIRAK.
+	// "Your group is not in a zone war": bot /gz2 kontrol girdisi gönderdi ama
+	// savaş yok. Savaş durumunu sifirla ve kontrol etmeyi BIRAK.
 	if(strstr(szMessage, "not in a zone war"))
 	{
 		if(g_ztkAttackPending)
@@ -7315,9 +7315,9 @@ void ScrSetPlayerFacingAngle(RPCParameters *rpcParams)
 	}
 }
 
-// RPC 108 (RPC_ScrAddGangZone): sunucu gang zone olu-stururken minX,minY,maxX,maxY
-// float'lar� g-nderir; zone ID client taraf�nda s�ral� atan�r. UIF zone numaralar�
-// (#0'dan itibaren, haritan�n �st solundan) bu s�rayla e-sle-sir -> ?zgo i-gin kaydet.
+// RPC 108 (RPC_ScrAddGangZone): sunucu gang zone oluştururken minX,minY,maxX,maxY
+// float'ları gönderir; zone ID client tarafında sıralı atanır. UIF zone numaraları
+// (#0'dan itibaren, haritanın üst solundan) bu sırayla eşleşir -> ?zgo için kaydet.
 void ScrAddGangZone(RPCParameters *rpcParams)
 {
 	if(!rpcParams || !rpcParams->input || rpcParams->numberOfBitsOfData == 0 || rpcParams->numberOfBitsOfData > 8 * 1024 * 1024) return;
@@ -7348,8 +7348,8 @@ void ScrAddGangZone(RPCParameters *rpcParams)
 	}
 }
 
-// RPC 120 (RPC_ScrRemoveGangZone): zone kald�r�l�r. Listeyi s�f�rlamay�z -g�nk�
-// zone numaralar� (#N) sabittir; sadece gerekirse tekrar toplan�r.
+// RPC 120 (RPC_ScrRemoveGangZone): zone kaldırılır. Listeyi sıfırlamayız çünkü
+// zone numaraları (#N) sabittir; sadece gerekirse tekrar toplanır.
 void ScrRemoveGangZone(RPCParameters *rpcParams)
 {
 	if(!rpcParams || !rpcParams->input || rpcParams->numberOfBitsOfData == 0 || rpcParams->numberOfBitsOfData > 8 * 1024 * 1024) return;
@@ -7412,7 +7412,7 @@ void ScrStopFlashGangZone(RPCParameters *rpcParams)
 	{
 		g_zoneFlash[usZoneId] = false;
 		Log("[GANGZONE:STOPFLASH] id=%u", usZoneId);
-		// Kirmizi yanip somne durdu (grup rengine dond�): o zone artik o grubun degil -
+		// Kirmizi yanip somne durdu (grup rengine dondü): o zone artik o grubun degil -
 		// DB'den sil, grubun zone sayisi duser. Sahip bilinmiyorsa StartFlashScan
 		// /gzinfo ile ogrenir (RemoveZoneFromDb g_zoneOwnerName'e bagli degil, id yeter).
 		RemoveZoneFromDb((int)usZoneId);
@@ -7560,8 +7560,8 @@ void ScrCreate3DTextLabel(RPCParameters *rpcParams)
 	}
 }
 
-// UIF sava-s zamanlay�c� textdraw'�: "~r~~h~4~w~-~b~~h~3 ~n~~w~08:27" -> "08:27" (dk:sn).
-// Ger-gek kalan s�reyi yakalar; ?gzt bunu baz alir (chat duyuru anindan hesaplamak sagliksiz).
+// UIF savaş zamanlayıcı textdraw'ı: "~r~~h~4~w~-~b~~h~3 ~n~~w~08:27" -> "08:27" (dk:sn).
+// Gerçek kalan süreyi yakalar; ?gzt bunu baz alir (chat duyuru anindan hesaplamak sagliksiz).
 static void CaptureWarTimer(const char *pText, int iLen)
 {
 	if(!pText || !g_inZoneWar) return;
@@ -7664,13 +7664,13 @@ void ScrShowTextDraw(RPCParameters *rpcParams)
 	// --- Kill list yakalayici: GZ sonucu textdraw'larini X/Y ile topla ---
 	// Kill-list textdraw'lari AYRI AYRI gelir (ID 70 "Name", 71 "Kills", ... basliklar
 	// Y=80; her oyuncu satiri Y=95+ ve kolonlar X ile hizali). Ayni Y'deki textdraw'lar
-	// X'e gore siralanip satir olusturur (FinalizeKillList). Timer textdraw'i hari-g
+	// X'e gore siralanip satir olusturur (FinalizeKillList). Timer textdraw'i hariç
 	// GZ icinde gelen her sey toplanir; gereksiz textdraw'lar finalize'da elenir.
 	if(g_zwCapturingKillList && !g_zwKillListSent)
 	{
 		// Timer textdraw'i (ID 58/65, "0-0 ~n~ 09:59" gibi) toplanmaz
 		if(wTextID == 58 || wTextID == 65) { /* timer */ }
-		// Dev/b�y�k UI mesaj textdraw'lari (sava? disi uyarilari "YOU ARE OUTSIDE THE
+		// Dev/büyük UI mesaj textdraw'lari (savaş disi uyarilari "YOU ARE OUTSIDE THE
 		// WAR AREA", "Teleported", "You are not in a group zone", etkinlik afisleri)
 		// skorboard verisi degildir; yakalanirsa sonuca satir olarak karisip takim
 		// rengini zehirliyordu (0x106290). Skorboard hucreleri kucuk puntoludur;
@@ -7728,7 +7728,7 @@ void ScrShowTextDraw(RPCParameters *rpcParams)
 				}
 			}
 
-			// X/Y + text olarak sakla (ayn� ID'nin tekrari olmasin)
+			// X/Y + text olarak sakla (aynı ID'nin tekrari olmasin)
 			bool bDup = false;
 			for(int k = 0; k < g_zwKillTdCount; k++)
 			{
@@ -7996,7 +7996,7 @@ void FinalizeKillList()
 		for(int c = 0; c < nCells; c++)
 		{
 			float fX = cells[c].fX;
-			// Rank s�tunu (X=135, "1 2 3...") E1 formatinda yok - atilir.
+			// Rank sütunu (X=135, "1 2 3...") E1 formatinda yok - atilir.
 			if(fX < 145.0f) continue;
 			if(fX < 220.0f) strncpy_s(szName, sizeof(szName), cells[c].szText, _TRUNCATE);
 			else if(fX < 310.0f) strncpy_s(szK, sizeof(szK), cells[c].szText, _TRUNCATE);
@@ -8321,7 +8321,7 @@ void ProcessZoneWarAutoJoin()
 
 	// ?gzt geri sayimi: uL.Hold/YS tarzi SABIT esikler - 09:10 / 09:03 / 09:01 /
 	// 00:10 / 00:03 / 00:01. SADECE TEXTDRAW kaynakli timer gecerli (kendi savasimiz
-	// GZ'sinde g-r�n�r); baska sava?larin "Time left:" chat mesajlari geri sayim
+	// GZ'sinde görünür); baska savaşlarin "Time left:" chat mesajlari geri sayim
 	// baslatmaz (bizde savas yokken "War ends in 05:00!" phantom duyurulariyordu).
 	if(g_inZoneWar && g_gztOn && g_warTimerViaTdw)
 	{
@@ -8380,7 +8380,7 @@ void ProcessZoneWarAutoJoin()
     }
 
 	// Kisa GZ giris donusu: takim rengi ogrenildi (ya da sure doldu), /fr ile freeroam'a don.
-	// Kill-list girisinde (g_zwKillListStay) GZ'de KALINIR - sava-s bitince won/loses
+	// Kill-list girisinde (g_zwKillListStay) GZ'de KALINIR - savaş bitince won/loses
 	// textdraw'i gelir, FinalizeKillList /fr'yi kendisi gonderir. Kisa giris (savas basi
 	// 6 sn / 09:02 kontrol 2 sn) her zaman cikar.
 	if(g_zwReturnPending && dwNow >= g_zwReturnAt)
@@ -8397,9 +8397,9 @@ void ProcessZoneWarAutoJoin()
 	// Kill-list textdraw'lari sadece GZ icindekilere gelir; bitis textdraw'lari
 	// g_zwCapturingKillList acikken toplanir, pencere dolunca finalize edilir.
 	// Iki asamali giris (kullanici istegi):
-	//  1) 09:02'de kisa kontrol girisii - sava-s aktif mi diye GZ'ye gir, 2 sn kal, /fr ile don.
+	//  1) 09:02'de kisa kontrol girisii - savaş aktif mi diye GZ'ye gir, 2 sn kal, /fr ile don.
 	//     (Saldiri yapilan gruptan kimse gz2'ye katilmazsa savas ~1 dk icinde biter ve
-	//      zone sahibi olunur; kontrol girisii sava-sin hala surdugunu ogrenir.)
+	//      zone sahibi olunur; kontrol girisii savaşin hala surdugunu ogrenir.)
 	//  2) 00:02'de kill-list girisii - iceride kal, kill list textdraw'larini topla, bitince Discord'a at.
 	// Savas-bitmeden soru beklenirken 00:02 GZ girisi DURUR (sniper pozisyonunda beklenir).
 	if(g_inZoneWar && !g_zwAutoJoinSent && !ZtkChainAskFresh() && RuntimeWarMayMove())
@@ -8414,8 +8414,8 @@ void ProcessZoneWarAutoJoin()
 		else if(g_zoneWarStartTick != 0)
 			iLeft = (int)((ZONE_WAR_TOTAL_MS - (dwNow - g_zoneWarStartTick)) / 1000);
 
-		// 1) 09:02 kontrol girisii (bir kez): timer 09:02'ye indi-sinde GZ'ye gir,
-		//    sava-s aktifse timer'� da tazeler; 2 sn sonra /fr ile geri don.
+		// 1) 09:02 kontrol girisii (bir kez): timer 09:02'ye indiğinde GZ'ye gir,
+		//    savaş aktifse timer'ı da tazeler; 2 sn sonra /fr ile geri don.
 		if(!g_zwCheckJoinSent && !g_zwReturnPending && !g_ztkActive) // zsnip aciksa kontrol girisi yok
 		{
 			if(iLeft >= 0 && iLeft <= 9 * 60 + 2)
@@ -8453,7 +8453,7 @@ void ProcessZoneWarAutoJoin()
 	}
 
 	// Toplama: yakalayici acikken sadece GERCEK bitis/veri aninda finalize et.
-	// 1) Savas bitisi (wins/loses blo-su g_zwFinalizeAt = now+3000 kurar): bitis
+	// 1) Savas bitisi (wins/loses bloğu g_zwFinalizeAt = now+3000 kurar): bitis
 	//    textdraw'lari geldikten 3 sn sonra finalize.
 	// 2) Pencere modu: veri BIRIKTIYSE (g_zwKillTdCount>0) window dolunca finalize;
 	//    bos pencere kaptaji durdurmaz (skorboard son anlarda geliyor).
@@ -8958,7 +8958,7 @@ bool LearnGroupTagFromGStats(const char *szInfo)
 		NormalizeGroupName(szDbName);
 		if(_stricmp(szDbName, szName) == 0) { idx = i; break; }
 	}
-	// Isim esle-smediyse tag eslesmesiyle dene (isimler gzinfo/gstats'ta farkli olabiliyor)
+	// Isim esleşmediyse tag eslesmesiyle dene (isimler gzinfo/gstats'ta farkli olabiliyor)
 	if(idx < 0 && szTag[0])
 	{
 		for(int i = 0; i < g_groupColorCount; i++)
@@ -9074,7 +9074,7 @@ void OnGroupsListCaptured(const char *szInfo)
 		}
 		// /groups satiri "N. Isim <online-sayisi>" biciminde: sondaki sayi uyelik
 		// adedi, ismin parcasi DEGIL. Kesmezsek DB'deki temiz isimle eslesmez ve
-		// hicbir grup ATLANDI sayilmazdi (her periyotta hepsi yeniden taran�yordu).
+		// hicbir grup ATLANDI sayilmazdi (her periyotta hepsi yeniden taranıyordu).
 		{
 			int nLen = (int)strlen(szName);
 			int nEnd = nLen;
