@@ -1,3 +1,5 @@
+const { isOnline } = require('./clientPresence');
+
 // Ortak yetki + baglanti yardimcilari (komutlar arasi tekrari onlemek icin).
 // grole/grank/gkick/ginv/pm gibi yazma komutlari bu kapidan gecer.
 
@@ -14,10 +16,11 @@ function hasGroupPermission(interaction, guild) {
     return false;
 }
 
-// Sunucuya bagli ilk RakSAMP HWID'sini dondur (bagli istemci yoksa null).
+// Komutlari alacak bot: /bots ile secilen, yoksa oyundaki ilk bot, o da yoksa ilk bagli HWID.
 function getLinkedHwid(guild) {
-    if (!guild || !Array.isArray(guild.linkedHwids) || guild.linkedHwids.length === 0) return null;
-    return guild.linkedHwids[0];
+    const linked = Array.isArray(guild?.linkedHwids) ? guild.linkedHwids : [];
+    if (linked.includes(guild?.activeHwid)) return guild.activeHwid;
+    return linked.find(isOnline) || linked[0] || null;
 }
 
 module.exports = { hasGroupPermission, getLinkedHwid };

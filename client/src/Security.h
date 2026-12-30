@@ -90,6 +90,7 @@ void SendDiscordCommandStatus(const char *requesterId, const char *status, const
 bool BeginDiscordGroupCommand(const char *type, const char *requesterId, const char *target, const char *value);
 void FinishDiscordGroupCommand(const char *type, const char *status, const char *reason);
 
+void SendWarStart(const std::string &ownGroup, const std::string &red, const std::string &blue, const std::string &zone, const std::string &warId);
 void SendKillList(const char *redBox, const char *blueBox, const char *redName, const char *blueName,
     const char *redTag, const char *blueTag, int redKills, int blueKills, bool won,
     const char *mvpName, const char *feederName, int mvpDmg, int mvpKills, int feederDeaths,

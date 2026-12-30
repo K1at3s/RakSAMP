@@ -71,7 +71,56 @@ async function main() {
         assert.equal(sends, 1);
         await delivery.deliver('OTHER', 'WAR-1', send);
         assert.equal(sends, 2);
-        console.log('Real MySQL: OK (schema, JSON, HWID preview/apply/rollback, concurrent receipts, restart and bot isolation)');
+
+        // War history: one row per war, two bots in one server count once, repeated results change nothing.
+        const { createWarHistory, warSummary, playerTotals } = require('./utils/warHistory');
+        const history = createWarHistory(db);
+        const box = (...rows) => ['Name K A D DMG', '-'.repeat(38), ...rows, '-'.repeat(38), 'Total 1 1 1 1'].join('\n');
+        const started = Math.floor(Date.now() / 1000) - 600;
+        const war = (hwid, at, extra = {}) => ({ hwid, warId: `${hwid}:${at}:1`, ownGroup: 'Test', redName: 'Enemy', blueName: 'Test', zone: '7', won: 1,
+            redKills: 5, blueKills: 9, mvp: 'Ali', redBox: box('Foe 5 0 9 100'), blueBox: box('Ali 7 1 2 900', 'Veli 2 0 3 200'), ...extra });
+        assert.equal(await history.start('BOT-A', 'guild', war('BOT-A', started)), true);
+        assert.equal(await history.start('BOT-A', 'guild', war('BOT-A', started)), false);
+        assert.equal(await history.start('BOT-B', 'guild', war('BOT-B', started + 2)), false);
+        assert.equal(await history.start('BOT-B', 'other-guild', war('BOT-B', started + 2)), true);
+        assert.equal((await warSummary(db, 'guild', 30)).wars, 0, 'an unfinished war is not a result');
+        assert.equal(await history.finish('BOT-A', 'guild', war('BOT-A', started)), true);
+        assert.equal(await history.finish('BOT-A', 'guild', war('BOT-A', started)), true);
+        assert.equal(await history.finish('BOT-B', 'guild', war('BOT-B', started + 2)), false);
+        for (const n of [1, 2]) await history.finish('BOT-A', 'guild', war('BOT-A', started - n * 3600, { won: 0, redKills: 9, blueKills: 1, blueBox: box('Ali 1 0 9 50') }));
+        const summary = await warSummary(db, 'guild', 30);
+        assert.deepEqual([summary.wars, summary.wins, summary.kills, summary.deaths], [3, 1, 11, 23]);
+        assert.equal(summary.recent[0].enemy_group, 'Enemy');
+        assert.equal(Math.floor(summary.recent[0].started_at / 1000), started);
+        const players = await playerTotals(db, 'guild', 30);
+        assert.deepEqual(players.map(row => [row.player, row.wars, row.wins, row.kills, row.damage, row.best]), [['Ali', 3, 1, 9, 1000, 7], ['Veli', 1, 1, 2, 200, 2]]);
+        assert.deepEqual((await playerTotals(db, 'guild', 30, { sort: 'kd' })).map(row => row.player), ['Ali']);
+        for (const sort of ['damage', 'wars']) assert.equal((await playerTotals(db, 'guild', 30, { sort, player: 'ali' }))[0].player, 'Ali');
+
+        // Member list: members who left disappear, unreadable activity stays unknown.
+        const { saveRoster, readRoster } = require('./utils/memberActivity');
+        const at = Date.now();
+        await saveRoster(db, 'guild', [{ name: 'Ali', accountId: '5', lastActive: '9 days ago' }, { name: 'Veli', lastActive: '?' }], at - 5000);
+        await saveRoster(db, 'guild', [{ name: 'Ali', accountId: '', lastActive: '10 days ago' }, { name: 'Can', lastActive: 'Online' }], at);
+        assert.deepEqual((await readRoster(db, 'guild')).map(row => row.name), ['Ali', 'Can']);
+        assert.equal((await db.execute("SELECT account_id FROM group_members WHERE name='Ali'"))[0].account_id, '5');
+
+        // Command log: the confirmed result replaces "sent", never the other way round.
+        const { auditCommand, auditResult, pruneAudit } = require('./utils/commandAudit');
+        const slash = { id: '1', guildId: 'guild', user: { id: '2', username: 'tester' }, commandName: 'grole', options: { data: [{ name: 'name', value: 'Ali' }] } };
+        await auditCommand(slash, 'sent');
+        await auditResult(slash, { type: 'grole', target: 'Ali', role: 'Member' }, 'succeeded', '');
+        await auditCommand(slash, 'sent');
+        await db.execute("INSERT INTO command_audit (id, guild_id, user_id, command, status, created_at) VALUES ('old','guild','2','pm','sent','2020-01-01')");
+        await pruneAudit();
+        assert.deepEqual((await db.execute('SELECT id, status FROM command_audit')).map(row => [row.id, row.status]), [['1', 'succeeded']]);
+
+        // New server settings survive a round trip.
+        await Guild.create({ guildId: 'settings', linkedHwids: ['X'] });
+        await Guild.findOneAndUpdate({ guildId: 'settings' }, { $set: { activeHwid: 'X', warAlertEnabled: false, warAlertRoleId: '9' } });
+        const settings = await Guild.findOne({ guildId: 'settings' });
+        assert.deepEqual([settings.activeHwid, settings.warAlertEnabled, settings.warAlertRoleId], ['X', false, '9']);
+        console.log('Real MySQL: OK (war history, member list, command log, schema, JSON, HWID preview/apply/rollback, concurrent receipts, restart and bot isolation)');
     } finally {
         if (connection) await connection.end();
         if (pool) await pool.end();

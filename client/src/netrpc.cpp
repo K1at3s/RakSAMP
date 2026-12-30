@@ -4536,6 +4536,7 @@ void ClientMessage(RPCParameters *rpcParams)
                 s_lastWarScoreCellAt = 0;
                 s_warResultContext.begin(g_myGroupName, g_zwWarTeamLeft, g_zwWarTeamRight, g_zwWarZone,
                     g_myHWID + ":" + std::to_string((long long)time(NULL)) + ":" + std::to_string(ClientTick()));
+                if(s_warResultContext.active()) SendWarStart(s_warResultContext.ownGroup, s_warResultContext.red, s_warResultContext.blue, s_warResultContext.zone, s_warResultContext.id);
 				// Grubumuzun adini henuz bilmiyorsak ogrenme moduna gir.
 				// Sonraki ilk "ZONE WAR: X keeps/takes..." mesajindaki X bizim grubumuzdur.
 				if(g_myGroupName.empty() && !g_zwLearningGroup)

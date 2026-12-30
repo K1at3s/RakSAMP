@@ -3,7 +3,7 @@ const { SlashCommandBuilder } = require('discord.js');
 const Guild = require('../models').Guild;
 const { submit: submitTrackedCommand } = require('../utils/commandTracker');
 const { isOnline, replyOffline } = require('../utils/clientPresence');
-const { hasGroupPermission } = require('../utils/permissions');
+const { hasGroupPermission, getLinkedHwid } = require('../utils/permissions');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -20,7 +20,7 @@ module.exports = {
         if (!hasGroupPermission(interaction, guild)) {
             return interaction.reply({ content: T("❌ Bu komutu kullanmaya yetkin yok.", "❌ You do not have permission to use this command."), ephemeral: true });
         }
-        const hwid = guild.linkedHwids[0];
+        const hwid = getLinkedHwid(guild);
         if (!isOnline(hwid)) return replyOffline(interaction, guild);
         const id = interaction.options.getInteger('id');
         await submitTrackedCommand(interaction, guild, hwid, { type: 'ginvite', target: String(id) });

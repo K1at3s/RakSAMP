@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS guilds (
     lang VARCHAR(8) NOT NULL DEFAULT 'en',
     group_name VARCHAR(255) NOT NULL DEFAULT '',   -- botun oyun içi grubu (poll'dan öğrenilir)
     allowed_role_id VARCHAR(255) NULL,         -- /setallowedrole: grup komutları için izinli rol
+    active_hwid VARCHAR(255) NULL,             -- /bots: komutları alacak bot (boş = otomatik)
+    war_alert_enabled TINYINT NULL DEFAULT 1,  -- /waralert: savaş başlayınca kanala mesaj
+    war_alert_role_id VARCHAR(255) NULL,       -- /waralert: etiketlenecek rol
     created_at VARCHAR(64) NULL
 );
 
@@ -47,6 +50,7 @@ CREATE TABLE IF NOT EXISTS players (
 -- Her botun XML'deki ismiyle (name) eşleştiği satır; botun verileri JSON data'da.
 CREATE TABLE IF NOT EXISTS bots (
     name VARCHAR(64) PRIMARY KEY,      -- RakSAMPClient.xml <server nickname="...">
+    hwid VARCHAR(64) NULL,
     data TEXT NULL,                    -- JSON: botun anlık verileri
     group_name VARCHAR(255) NULL,
     zscan_enabled TINYINT NOT NULL DEFAULT 0,
@@ -122,4 +126,61 @@ CREATE TABLE IF NOT EXISTS war_result_receipts (
         channel_id VARCHAR(255) NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (hwid, war_id)
+);
+
+-- Savas gecmisi (/warstats): kill list gelince ended_at/won dolar
+CREATE TABLE IF NOT EXISTS war_results (
+        hwid VARCHAR(64) NOT NULL,
+        war_id VARCHAR(128) NOT NULL,
+        guild_id VARCHAR(32) NOT NULL,
+        own_group VARCHAR(96) NULL,
+        enemy_group VARCHAR(96) NULL,
+        zone VARCHAR(16) NOT NULL DEFAULT '',
+        started_at DATETIME NOT NULL,
+        ended_at DATETIME NULL,
+        won TINYINT NULL,
+        own_kills INT NULL,
+        enemy_kills INT NULL,
+        mvp VARCHAR(64) NULL,
+        PRIMARY KEY (hwid, war_id),
+        KEY idx_guild_time (guild_id, started_at)
+);
+
+-- Savas basina kendi oyuncularimiz (/leaderboard)
+CREATE TABLE IF NOT EXISTS war_player_stats (
+        hwid VARCHAR(64) NOT NULL,
+        war_id VARCHAR(128) NOT NULL,
+        player VARCHAR(64) NOT NULL,
+        kills INT NOT NULL,
+        assists INT NOT NULL,
+        deaths INT NOT NULL,
+        damage INT NOT NULL,
+        PRIMARY KEY (hwid, war_id, player)
+);
+
+-- /gmembers ile okunan son uye listesi (/activity)
+CREATE TABLE IF NOT EXISTS group_members (
+        guild_id VARCHAR(32) NOT NULL,
+        name VARCHAR(64) NOT NULL,
+        account_id VARCHAR(16) NULL,
+        rank_name VARCHAR(64) NULL,
+        role VARCHAR(64) NULL,
+        vip VARCHAR(32) NULL,
+        last_active VARCHAR(64) NULL,
+        last_active_at DATETIME NULL,
+        updated_at DATETIME NOT NULL,
+        PRIMARY KEY (guild_id, name)
+);
+
+-- Discord komut kaydi (/audit); 90 gun saklanir
+CREATE TABLE IF NOT EXISTS command_audit (
+        id VARCHAR(32) PRIMARY KEY,
+        guild_id VARCHAR(32) NOT NULL,
+        user_id VARCHAR(32) NOT NULL,
+        user_name VARCHAR(64) NULL,
+        command VARCHAR(32) NOT NULL,
+        detail VARCHAR(255) NULL,
+        status VARCHAR(48) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_guild_time (guild_id, created_at)
 );

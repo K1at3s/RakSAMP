@@ -6,8 +6,8 @@
     "scripts":  {
                     "start":  "node server.js",
                     "dev":  "bun --watch server.js",
-                    "test":  "bun db.selftest.js \u0026\u0026 bun commandTracking.selftest.js \u0026\u0026 bun unlink.selftest.js \u0026\u0026 bun warIsolation.selftest.js \u0026\u0026 bun localization.selftest.js \u0026\u0026 bun hwidMigration.selftest.js \u0026\u0026 bun warResultDelivery.selftest.js \u0026\u0026 bun httpSecurity.selftest.js",
-                    "test:node":  "node db.selftest.js \u0026\u0026 node commandTracking.selftest.js \u0026\u0026 node unlink.selftest.js \u0026\u0026 node warIsolation.selftest.js \u0026\u0026 node localization.selftest.js \u0026\u0026 node hwidMigration.selftest.js \u0026\u0026 node warResultDelivery.selftest.js \u0026\u0026 node httpSecurity.selftest.js",
+                    "test":  "bun db.selftest.js \u0026\u0026 bun commandTracking.selftest.js \u0026\u0026 bun unlink.selftest.js \u0026\u0026 bun warIsolation.selftest.js \u0026\u0026 bun localization.selftest.js \u0026\u0026 bun hwidMigration.selftest.js \u0026\u0026 bun warResultDelivery.selftest.js \u0026\u0026 bun httpSecurity.selftest.js \u0026\u0026 bun features.selftest.js",
+                    "test:node":  "node db.selftest.js \u0026\u0026 node commandTracking.selftest.js \u0026\u0026 node unlink.selftest.js \u0026\u0026 node warIsolation.selftest.js \u0026\u0026 node localization.selftest.js \u0026\u0026 node hwidMigration.selftest.js \u0026\u0026 node warResultDelivery.selftest.js \u0026\u0026 node httpSecurity.selftest.js \u0026\u0026 node features.selftest.js",
                     "test:mysql":  "bun mysql.integration.js",
                     "test:mysql:node":  "node mysql.integration.js"
                 },

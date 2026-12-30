@@ -36,4 +36,4 @@ async function replyOffline(interaction, guild) {
     return null;
 }
 
-module.exports = { markOnline, isOnline, shouldWarn, replyOffline, TIMEOUT_MS };
+module.exports = { markOnline, isOnline, shouldWarn, replyOffline, lastPoll, TIMEOUT_MS };

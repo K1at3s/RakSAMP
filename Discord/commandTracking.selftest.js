@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
-const trackerModule = require('./utils/commandTracker');
 process.env.DISCORD_BOT_TOKEN ||= 'selftest-placeholder';
 process.env.RAKSAMP_AES_SECRET ||= 'selftest-only-secret-material-at-least-32-characters';
+require('./db').execute = async () => []; // the audit log writes here
+const trackerModule = require('./utils/commandTracker');
 const { createTracker } = trackerModule;
 const { commandOutbox, drainCommands, queueCommand } = require('./utils/commandOutbox');
 

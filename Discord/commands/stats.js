@@ -1,6 +1,7 @@
 const { interactionTranslator } = require('../utils/i18n');
 const { SlashCommandBuilder } = require('discord.js');
 const Guild = require('../models').Guild;
+const { getLinkedHwid } = require('../utils/permissions');
 const { queueCommand } = require('../utils/commandOutbox');
 const { isOnline, replyOffline } = require('../utils/clientPresence');
 const { setPendingInteraction } = require('../utils/pendingReplies');
@@ -23,7 +24,7 @@ module.exports = {
             });
         }
 
-        const hwid = guild.linkedHwids[0];
+        const hwid = getLinkedHwid(guild);
         if (!isOnline(hwid)) return replyOffline(interaction, guild);
         const id = interaction.options.getInteger('id');
 

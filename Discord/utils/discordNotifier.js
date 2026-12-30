@@ -8,7 +8,7 @@ function setClient(client) {
 
 // guild + kanal cozumle, Discord'a embed/duz mesaj/dosya gonder.
 // Kanal ayarlanmamissa null doner (istek basarili sayilir, sadece loglanir).
-async function sendToGuildChannel(guild, field, { embed, content, files } = {}) {
+async function sendToGuildChannel(guild, field, { embed, content, files, allowedMentions } = {}) {
     const channelId = guild ? guild[field] : null;
     if (!channelId) {
         console.log(`⚠️ ${field} kanali ayarlanmamis (guild=${guild ? guild.guildId : '?'}), mesaj atlaniyor.`);
@@ -20,9 +20,8 @@ async function sendToGuildChannel(guild, field, { embed, content, files } = {}) 
             console.log(`⚠️ ${field} kanali bulunamadi (id=${channelId}).`);
             return null;
         }
-        if (embed) await channel.send({ embeds: [embed], files });
-        else if (files) await channel.send({ files });
-        else if (content) await channel.send(content);
+        if (embed || files) await channel.send({ content, embeds: embed ? [embed] : [], files, allowedMentions });
+        else if (content) await channel.send({ content, allowedMentions });
         return channelId;
     } catch (e) {
         // Silinmis kanal (Unknown Channel 10003/404): kaydi temizle ki her

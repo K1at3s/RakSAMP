@@ -24,7 +24,7 @@ module.exports = {
 
         const content = T(`@here **${group} destek istiyor!**`, `@here **${group} needs backup!**`) + (extra ? `\n${extra}` : '');
 
-        const channelId = await sendToGuildChannel(guild, 'backupChannelId', { content });
+        const channelId = await sendToGuildChannel(guild, 'backupChannelId', { content, allowedMentions: { parse: ['everyone'] } });
         await interaction.reply({
             content: channelId
                 ? T(`✅ Destek çağrısı <#${channelId}> kanalına gönderildi.`, `✅ Backup call sent to <#${channelId}>.`)

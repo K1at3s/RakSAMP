@@ -1,4 +1,5 @@
 const { queueCommand, commandEvents } = require('./commandOutbox');
+const { auditResult } = require('./commandAudit');
 
 const TERMINAL = new Set(['succeeded', 'failed', 'timeout']);
 const REASONS = {
@@ -13,7 +14,7 @@ const REASONS = {
     unlinked: ['Botun Discord bağlantısı kaldırıldı; bekleyen işlem iptal edildi.', 'Discord link removed; pending action cancelled.'],
 };
 
-function createTracker({ schedule = setTimeout, cancel = clearTimeout, now = Date.now } = {}) {
+function createTracker({ schedule = setTimeout, cancel = clearTimeout, now = Date.now, onResult = () => {} } = {}) {
     const entries = new Map();
     const audit = [];
     function record(entry) {
@@ -55,6 +56,7 @@ function createTracker({ schedule = setTimeout, cancel = clearTimeout, now = Dat
         if (TERMINAL.has(status)) {
             cancel(entry.timer);
             entries.delete(id);
+            onResult(entry.interaction, entry.command, status, reason);
         }
         render(entry);
         return true;
@@ -75,6 +77,6 @@ function createTracker({ schedule = setTimeout, cancel = clearTimeout, now = Dat
     return { submit, update, entries, getAudit: () => audit.map(item => ({ ...item })) };
 }
 
-const tracker = createTracker();
+const tracker = createTracker({ onResult: auditResult });
 commandEvents.on('dropped', (hwid, command) => tracker.update(command.requesterId, hwid, 'failed', 'queue_full'));
 module.exports = { ...tracker, createTracker };

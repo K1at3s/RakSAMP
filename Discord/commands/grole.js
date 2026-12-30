@@ -4,7 +4,7 @@ const Guild = require('../models').Guild;
 const { queueCommand } = require('../utils/commandOutbox');
 const { submit: submitTrackedCommand } = require('../utils/commandTracker');
 const { isOnline, replyOffline } = require('../utils/clientPresence');
-const { hasGroupPermission } = require('../utils/permissions');
+const { hasGroupPermission, getLinkedHwid } = require('../utils/permissions');
 const { setPendingInteraction } = require('../utils/pendingReplies');
 
 module.exports = {
@@ -28,7 +28,7 @@ module.exports = {
         if (!hasGroupPermission(interaction, guild)) {
             return interaction.reply({ content: T("❌ Bu komutu kullanmaya yetkin yok.", "❌ You do not have permission to use this command."), ephemeral: true });
         }
-        const hwid = guild.linkedHwids[0];
+        const hwid = getLinkedHwid(guild);
         if (!isOnline(hwid)) return replyOffline(interaction, guild);
         const name = interaction.options.getString('name');
         const role = interaction.options.getString('role');

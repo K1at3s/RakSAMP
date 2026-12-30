@@ -2,6 +2,7 @@ const { interactionTranslator, translator } = require('../utils/i18n');
 ﻿const fs = require('fs');
 const path = require('path');
 const { Collection } = require('discord.js');
+const { auditCommand } = require('../utils/commandAudit');
 
 const commands = new Collection();
 const commandsDir = path.join(__dirname, '..', 'commands');
@@ -41,7 +42,9 @@ async function handleInteraction(interaction) {
 
     try {
         await cmd.execute(interaction);
+        auditCommand(interaction, 'sent');
     } catch (e) {
+        auditCommand(interaction, 'error');
         console.error(`Komut hatasi (${interaction.commandName}):`, e);
         const T = await interactionTranslator(interaction).catch(() => translator(null, interaction));
         const msg = { content: T('❌ Komut çalıştırılırken hata oluştu.', '❌ An error occurred while running this command.'), ephemeral: true };

@@ -21,6 +21,9 @@ const Guild = db.model('guilds', {
         lang: { col: 'lang', type: 'text', def: 'en' },
         groupName: { col: 'group_name', type: 'text', def: '' },
         allowedRoleId: { col: 'allowed_role_id', type: 'text', def: null },
+        activeHwid: { col: 'active_hwid', type: 'text', def: null },
+        warAlertEnabled: { col: 'war_alert_enabled', type: 'int', def: 1 },
+        warAlertRoleId: { col: 'war_alert_role_id', type: 'text', def: null },
         createdAt: { col: 'created_at', type: 'text', def: () => new Date().toISOString() }
     }
 });

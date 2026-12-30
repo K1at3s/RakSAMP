@@ -1,0 +1,140 @@
+process.env.DISCORD_BOT_TOKEN ||= 'selftest-placeholder';
+process.env.RAKSAMP_AES_SECRET ||= 'selftest-only-secret-material-at-least-32-characters';
+const assert = require('node:assert/strict');
+const db = require('./db');
+const { Guild, License } = require('./models');
+const { parseKillBox, warStartedAt } = require('./utils/warHistory');
+const { parseLastActive } = require('./utils/memberActivity');
+const { createPresenceMonitor } = require('./utils/presenceMonitor');
+const { describeOptions } = require('./utils/commandAudit');
+const { getLinkedHwid } = require('./utils/permissions');
+const { markOnline } = require('./utils/clientPresence');
+
+const HWID = 'BURHAN2-' + 'C'.repeat(32) + '-' + '3'.repeat(16);
+const DASH = '-'.repeat(38);
+const box = (...rows) => ['Name                K    A    D    DMG', DASH, ...rows, DASH, 'Total              99   99   99  99999'].join('\n');
+const guild = { guildId: 'g', linkedHwids: [HWID], lang: 'tr', groupName: 'Test', zoneWarChannelId: 'war', botCommandsChannelId: 'bot' };
+const statements = [];
+let rows = () => [];
+Guild.findOne = async () => guild;
+License.findOne = async () => ({ isApproved: true, deviceKeyId: null });
+db.execute = async (sql, values) => {
+    statements.push({ sql, values });
+    if (sql.startsWith('SELECT guild_id FROM guilds')) return [{ guild_id: 'g' }];
+    if (sql.startsWith('UPDATE licenses')) return { affectedRows: 1 };
+    return rows(sql, values);
+};
+db.query = async (sql, values) => { statements.push({ sql, values }); return []; };
+const { app, client, notifyPresence } = require('./server');
+const sent = [];
+client.channels.fetch = async id => ({ id, send: async message => sent.push({ id, ...message }) });
+
+(async () => {
+    // Kill list box -> player rows; header, dashes and the total line are not players.
+    assert.deepEqual(parseKillBox(box('Ali                 7    2    3   1540', '[TT]Bob             0    0   12      8')), [
+        { player: 'Ali', kills: 7, assists: 2, deaths: 3, damage: 1540 }, { player: '[TT]Bob', kills: 0, assists: 0, deaths: 12, damage: 8 }]);
+    assert.deepEqual(parseKillBox(box('(empty)')), []);
+    assert.deepEqual(parseKillBox(undefined), []);
+    const now = Date.UTC(2026, 11, 30, 12);
+    assert.equal(+warStartedAt(`${HWID}:${now / 1000 - 7200}:55`, now), now - 7200000, 'a result delivered late keeps its own time');
+    assert.equal(+warStartedAt('no-time', now), now);
+    assert.equal(+warStartedAt(`${HWID}:${now / 1000 + 9999}:55`, now), now, 'a wrong clock must not create future wars');
+
+    for (const [text, days] of [['Online', 0], ['Now', 0], ['2 days ago', 2], ['1 day, 6 hours ago', 1.25], ['3 weeks ago', 21], ['5 gün önce', 5], ['12 saat', 0.5], ['2026-12-28', 2.5], ['?', null], ['5 apples', null], ['', null]]) {
+        assert.equal(parseLastActive(text, now), days, text);
+    }
+
+    // One message when a bot goes silent, one when it returns.
+    let time = 0;
+    const events = [];
+    const lastSeen = new Map([['a', 0], ['b', 0]]);
+    const check = createPresenceMonitor({ lastSeen, now: () => time, offlineMs: 100, notify: (hwid, event) => events.push([hwid, event.online]) });
+    check(); time = 90; lastSeen.set('b', 90); check(); assert.deepEqual(events, []);
+    time = 120; check(); check(); assert.deepEqual(events, [['a', false]]);
+    lastSeen.set('a', 120); check(); check(); assert.deepEqual(events, [['a', false], ['a', true]]);
+
+    // The audit log keeps commands, not private text.
+    assert.equal(describeOptions('pm', [{ name: 'oyuncu', value: 'Ali' }, { name: 'mesaj', value: 'gizli' }]), 'oyuncu:Ali mesaj:…');
+    assert.equal(describeOptions('send', [{ name: 'komut', value: '/login hunter2' }]), 'komut:/login …');
+    assert.ok(!describeOptions('link', [{ name: 'hwid', value: HWID }]).includes(HWID));
+    assert.equal(describeOptions('remote', [{ name: 'settings', options: [{ name: 'port', value: 7777 }] }]), 'settings port:7777');
+
+    // Bot selection: chosen, else the first online one, else the first linked one.
+    assert.equal(getLinkedHwid({ linkedHwids: ['x', 'y'] }), 'x');
+    markOnline('y');
+    assert.equal(getLinkedHwid({ linkedHwids: ['x', 'y'] }), 'y');
+    assert.equal(getLinkedHwid({ linkedHwids: ['x', 'y'], activeHwid: 'x' }), 'x');
+    assert.equal(getLinkedHwid({ linkedHwids: ['x', 'y'], activeHwid: 'gone' }), 'y');
+    assert.equal(getLinkedHwid({ linkedHwids: [] }), null);
+
+    const quiet = { log: console.log, error: console.error };
+    console.log = console.error = () => {};
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise(resolve => server.once('listening', resolve));
+    try {
+        const post = async (path, body, token) => {
+            const response = await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method: 'POST', body: JSON.stringify(body),
+                headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) } });
+            return { status: response.status, body: await response.json() };
+        };
+        const { sessionToken } = (await post('/api/handshake', { hwid: HWID, deviceKey: 'c'.repeat(64) })).body;
+        const war = { hwid: HWID, playerName: 'Bot', ownGroup: 'Test', redName: 'Test', blueName: 'Enemy', zone: '12', warId: `${HWID}:1:1` };
+        let inserted = 1;
+        rows = sql => sql.startsWith('INSERT IGNORE INTO war_results') ? { affectedRows: inserted } : [];
+        assert.equal((await post('/api/war/start', { ...war, ownGroup: 'Other' }, sessionToken)).status, 409);
+        assert.equal((await post('/api/war/start', war, sessionToken)).body.announced, true);
+        assert.equal(sent[0].id, 'war');
+        assert.equal(sent[0].content, undefined, 'no mention unless a role was chosen');
+        assert.match(sent[0].embeds[0].data.description, /Test.*Enemy[^]*#12/);
+        inserted = 0;
+        assert.equal((await post('/api/war/start', war, sessionToken)).body.duplicate, true);
+        inserted = 1; guild.warAlertRoleId = 'role';
+        await post('/api/war/start', war, sessionToken);
+        assert.equal(sent[1].content, '<@&role>');
+        assert.deepEqual(sent[1].allowedMentions, { roles: ['role'] });
+        guild.warAlertEnabled = false;
+        await post('/api/war/start', war, sessionToken);
+        rows = () => [{ war_id: 'reported by another bot' }];
+        guild.warAlertEnabled = true;
+        assert.equal((await post('/api/war/start', war, sessionToken)).body.duplicate, true);
+        assert.equal(sent.length, 2);
+
+        rows = () => [{ name: 'MyBot' }];
+        await notifyPresence(HWID, { online: false, since: now, minutes: 2 });
+        await notifyPresence(HWID, { online: true, since: now, minutes: 7 });
+        assert.match(sent[2].content, /MyBot.*yanıt vermiyor/);
+        assert.match(sent[3].content, /MyBot.*7 dk/);
+    } finally { server.closeAllConnections(); server.close(); Object.assign(console, quiet); }
+
+    // Every new command renders in both languages, with data and without.
+    const reply = async (name, lang, options = {}, data = () => []) => {
+        guild.lang = lang; rows = data;
+        const messages = [];
+        await require('./commands/' + name).execute({
+            guildId: 'g', locale: 'en-US', user: { id: 'u' }, member: { permissions: { has: () => true } }, memberPermissions: { has: () => true },
+            options: { getInteger: key => options[key] ?? null, getString: key => options[key] ?? null, getBoolean: () => null, getUser: () => null, getRole: () => null },
+            reply: async value => messages.push(value), deferReply: async () => {}, editReply: async value => messages.push(value)
+        });
+        assert.equal(messages.length, 1, name);
+        return JSON.stringify(messages[0]);
+    };
+    const player = { player: 'Ali', wars: 4, wins: '3', kills: '20', assists: '5', deaths: '0', damage: '9000', best: 9 };
+    const old = new Date(Date.now() - 10.5 * 86400000);
+    for (const lang of ['tr', 'en']) {
+        assert.match(await reply('help', lang), lang === 'tr' ? /savasgecmisi/ : /warstats/);
+        assert.match(await reply('warstats', lang), lang === 'tr' ? /kayıtlı savaş yok/ : /No recorded war/);
+        assert.match(await reply('warstats', lang, { player: 'Ali' }, () => [player]), /20 \/ 5 \/ 0/);
+        assert.match(await reply('warstats', lang, {}, sql => sql.includes('COUNT(*)') ? [{ wars: 4, wins: '3', kills: '50', deaths: '40' }]
+            : [{ enemy_group: 'Enemy', zone: '12', won: 1, own_kills: 20, enemy_kills: 9, mvp: 'Ali', started_at: old }]), /%75[^]*50 : 40/);
+        assert.match(await reply('leaderboard', lang, { sort: 'kd' }, () => [player]), /Ali[^]*20\.00/);
+        assert.match(await reply('activity', lang, {}, sql => sql.includes('group_members')
+            ? [{ name: 'Ali', rank_name: 'Boss', last_active: '10 days ago', last_active_at: old, updated_at: new Date() }, { name: 'Veli', last_active: 'garip', last_active_at: null, updated_at: new Date() }]
+            : [player]), lang === 'tr' ? /Ali.*10 gün · 4 savaş[^]*Veli \(garip\)/ : /Ali.*10 days · 4 wars/);
+        assert.match(await reply('activity', lang), /gmembers/);
+        assert.match(await reply('bots', lang, {}, () => [{ name: 'MyBot', hwid: HWID }]), /MyBot/);
+        assert.match(await reply('audit', lang, {}, () => [{ user_id: '5', command: 'grole', detail: 'Ali → Co-Leader', status: 'failed:member_not_found', created_at: new Date() }]), /<@5>.*member_not_found/);
+        assert.match(await reply('waralert', lang), lang === 'tr' ? /açık/ : /is \*\*on/);
+    }
+    console.log('Features: OK — war history, start alert, bot selection, offline notice, activity report, audit privacy, TR/EN replies.');
+    process.exit(0); // discord.js keeps timers alive
+})().catch(error => { console.log = console.info; console.info(error); process.exit(1); });

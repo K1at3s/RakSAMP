@@ -34,6 +34,14 @@ function buildEmbed(isTr) {
                 '`/backup [grup] [mesaj]` — ' + (isTr ? 'acil destek cagrisi (@here)' : 'urgent backup call (@here)'),
                 '`/zonewar ...` — ' + (isTr ? 'elle bölge savaşı bildirimi' : 'manual ZONE WAR notification')
             ]),
+            field(isTr ? '🏆 Savaş & Takip' : '🏆 Wars & Tracking', [
+                (isTr ? '`/savasgecmisi [gun] [oyuncu]` — ' : '`/warstats [days] [player]` — ') + (isTr ? 'kayıtlı savaşlar, kazanma oranı' : 'recorded wars, win rate'),
+                (isTr ? '`/siralama [gun] [olcut]` — ' : '`/leaderboard [days] [sort]` — ') + (isTr ? 'savaşlarda en iyi oyuncular' : 'best players in wars'),
+                (isTr ? '`/savasuyari [durum] [rol]` — ' : '`/waralert [state] [role]` — ') + (isTr ? 'savaş başlayınca kanala mesaj' : 'message when a war starts'),
+                (isTr ? '`/aktiflik [gun]` — ' : '`/activity [days]` — ') + (isTr ? 'uzun süredir girmeyen üyeler' : 'members who stopped playing'),
+                (isTr ? '`/botlar [sec]` — ' : '`/bots [select]` — ') + (isTr ? 'bağlı botlar, komutları alacak bot' : 'linked bots and which one gets commands'),
+                (isTr ? '`/denetim [kisi]` — ' : '`/audit [user]` — ') + (isTr ? 'komut kaydı (yöneticiler)' : 'command log (managers)')
+            ]),
             field(isTr ? '⚙️ Ayarlar' : '⚙️ Settings', [
                 (isTr ? '`/dil <tr|en>` — ' : '`/lang <tr|en>` — ') + (isTr ? 'bot dili (duyurular + embedler)' : 'bot language (announcements + embeds)'),
                 (isTr ? '`/kopru [on|off]` — ' : '`/bridge [on|off]` — ') + (isTr ? 'Discord grup chat koprusu (bos = durumu goster)' : 'Discord group-chat bridge (blank = show state)'),

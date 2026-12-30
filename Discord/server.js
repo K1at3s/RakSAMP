@@ -6,8 +6,9 @@ const config = require('./config');
 const License = require('./models').License;
 const Guild = require('./models').Guild;
 const guildUtils = require('./utils/guildUtils');
-const { hasGroupPermission } = require('./utils/permissions');
-const { markOnline, isOnline, shouldWarn } = require('./utils/clientPresence');
+const { hasGroupPermission, getLinkedHwid } = require('./utils/permissions');
+const { markOnline, isOnline, shouldWarn, lastPoll } = require('./utils/clientPresence');
+const { createPresenceMonitor } = require('./utils/presenceMonitor');
 const { createClientAuth, createRateLimit, maskHwid, HWID_PATTERN, DEVICE_KEY_PATTERN } = require('./utils/clientAuth');
 const commandTracker = require('./utils/commandTracker');
 const { loadCommands, registerCommands, registerForGuild, handleInteraction } = require('./handlers/commandHandler');
@@ -15,7 +16,11 @@ const db = require('./db');
 const { validateKillListContext, createResultDeduplicator } = require('./utils/killListContext');
 const { createWarResultDelivery } = require('./utils/warResultDelivery');
 const { sendWarResult } = require('./utils/discordNotifier');
+const { createWarHistory } = require('./utils/warHistory');
+const { saveRoster } = require('./utils/memberActivity');
+const { pruneAudit } = require('./utils/commandAudit');
 const warResultDelivery = createWarResultDelivery(db.execute);
+const warHistory = createWarHistory(db);
 
 // Dil yardimcisi: botun oyun ici diline gore metin sec (tr -> Turkce, diger -> EN).
 const L = (guild, tr, en) => (guild && guild.lang === 'tr') ? tr : en;
@@ -59,7 +64,8 @@ const clientAuth = createClientAuth({
 
 // --- DISCORD BOT SETUP ---
 const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+    allowedMentions: { parse: ['users'] } // oyun ici metin @everyone/rol etiketleyemez; gereken mesaj kendi izniyle gider
 });
 
 client.on('error', err => console.error('Discord baglanti hatasi:', err.message)); // dinleyici yoksa surec kapanir
@@ -87,6 +93,11 @@ client.on('interactionCreate', interaction => handleClientInteraction(interactio
     const message = { content: interaction.locale === 'tr' ? '❌ İşlem tamamlanamadı, tekrar dene.' : '❌ The action could not be completed, try again.', ephemeral: true };
     await (interaction.replied || interaction.deferred ? interaction.followUp(message) : interaction.reply(message)).catch(() => {});
 }));
+
+// Menu, uye listesini veren botta kalir (secim sirasinda aktif bot degisebilir).
+function listHwid(list, guild) {
+    return guild.linkedHwids.includes(list?.hwid) ? list.hwid : getLinkedHwid(guild);
+}
 
 async function handleClientInteraction(interaction) {
     // /grole interaktif: uye secimi -> rol secimi (DB izinli rol kontrolu)
@@ -123,7 +134,7 @@ async function handleClientInteraction(interaction) {
         if (!guild || !guild.linkedHwids || guild.linkedHwids.length === 0) {
             return interaction.update({ content: L(guild, '❌ Bağlı RakSAMP istemcisi yok.', '❌ No linked RakSAMP client.'), embeds: [], components: [] });
         }
-        const hwid = guild.linkedHwids[0];
+        const hwid = listHwid(groleMemberCache.get(requesterId), guild);
         if (!isOnline(hwid)) return interaction.update({ content: L(guild, '❌ Client kapalı — bot oyunda değil.', '❌ Client offline — bot is not in game.'), embeds: [], components: [] });
         removePendingInteraction(requesterId);
         return commandTracker.submit(interaction, guild, hwid, { type: 'grole', target: member, role }, { component: true });
@@ -195,7 +206,7 @@ async function handleClientInteraction(interaction) {
         if (!guild || !guild.linkedHwids || guild.linkedHwids.length === 0) {
             return interaction.update({ content: L(guild, '❌ Bağlı RakSAMP istemcisi yok.', '❌ No linked RakSAMP client.'), embeds: [], components: [] });
         }
-        const hwid = guild.linkedHwids[0];
+        const hwid = listHwid(grankMemberCache.get(requesterId), guild);
         if (!isOnline(hwid)) return interaction.update({ content: L(guild, '❌ Client kapalı — bot oyunda değil.', '❌ Client offline — bot is not in game.'), embeds: [], components: [] });
         removePendingInteraction(requesterId);
         return commandTracker.submit(interaction, guild, hwid, { type: 'grank', target: member, rank }, { component: true });
@@ -230,7 +241,7 @@ async function handleClientInteraction(interaction) {
         if (!guild || !guild.linkedHwids || guild.linkedHwids.length === 0) {
             return interaction.reply({ content: L(guild, '❌ Bağlı RakSAMP istemcisi yok.', '❌ No linked RakSAMP client.'), ephemeral: true });
         }
-        const hwid = guild.linkedHwids[0];
+        const hwid = listHwid(gkickMemberCache.get(requesterId), guild);
         if (!isOnline(hwid)) return interaction.reply({ content: L(guild, '❌ Client kapalı — bot oyunda değil.', '❌ Client offline — bot is not in game.'), ephemeral: true });
         const original = getPendingInteraction(requesterId);
         removePendingInteraction(requesterId);
@@ -545,7 +556,7 @@ app.post('/api/warhelp', async (req, res) => {
         try {
             const channel = await client.channels.fetch(channelId);
             if (channel) {
-                await channel.send(text);
+                await channel.send({ content: text, allowedMentions: { parse: ['everyone'] } });
             }
         } catch (e) {
             console.error("WarHelp Discord gönderim hatası:", e);
@@ -569,6 +580,7 @@ app.post('/api/gmembers/sheet', async (req, res) => {
     if (!group || !rows.length) {
         return res.json({ success: false, message: "Grup adı veya üye satırları eksik." });
     }
+    await saveRoster(db, guild.guildId, rows).catch(err => console.error('Uye listesi DB kaydi:', err.message));
     try {
         const spreadsheetId = body.spreadsheetId || config.GOOGLE_SHEETS.spreadsheetId;
         const result = await writeRoster(spreadsheetId, group, rows, guild.lang === 'tr' ? 'tr' : 'en');
@@ -636,6 +648,32 @@ app.get('/api/gmembers/known', async (req, res) => {
     }
 });
 
+// Kendi grubumuzun savasi basladi: gecmise yaz, bolge savasi kanalina bir kez duyur (/waralert).
+app.post('/api/war/start', async (req, res) => {
+    const body = req.body || {};
+    const guild = await resolveGuildForRakSAMP(body);
+    if (!guild) return res.json({ success: false, message: 'Bağlı Discord sunucusu bulunamadı.' });
+    const mismatch = validateKillListContext({ ...body, wonKnown: true }, guild.groupName);
+    if (mismatch) return res.status(409).json({ success: false, message: mismatch });
+    if (!await warHistory.start(body.hwid, guild.guildId, body)) return res.json({ success: true, duplicate: true });
+    if (guild.warAlertEnabled === false) return res.json({ success: true, announced: false });
+
+    const zone = String(body.zone || '').replace(/\D/g, '');
+    const embed = new EmbedBuilder()
+        .setTitle(L(guild, '⚔️ Bölge Savaşı Başladı', '⚔️ Zone War Started'))
+        .setDescription(`**${String(body.redName).slice(0, 96)}** vs **${String(body.blueName).slice(0, 96)}**${zone ? `\n${L(guild, 'Bölge', 'Zone')} #${zone}` : ''}`)
+        .setColor(0xE67E22)
+        .setTimestamp();
+    const role = guild.warAlertRoleId;
+    const everyone = role && role === guild.guildId;
+    const channelId = await sendToGuildChannel(guild, 'zoneWarChannelId', {
+        embed, content: role ? (everyone ? '@everyone' : `<@&${role}>`) : undefined,
+        allowedMentions: everyone ? { parse: ['everyone'] } : { roles: role ? [role] : [] }
+    });
+    console.log(`⚔️ WAR-START (guild=${guild.guildId}, zone=${zone || '?'}, kanal=${channelId || 'null'}): ${body.redName} vs ${body.blueName}`);
+    return res.json({ success: true, announced: !!channelId });
+});
+
 app.post('/api/killlist', async (req, res) => {
     const body = req.body || {};
     const guild = body.hwid ? await guildUtils.getGuildByHwid(body.hwid) : null;
@@ -674,6 +712,7 @@ const mvpDmg = Number(body.mvpDmg) || 0;
     if (!redBox && !blueBox) {
         return res.json({ success: false, message: "Kill list boş." });
     }
+    await warHistory.finish(body.hwid, guild.guildId, body).catch(err => console.error('Savas gecmisi yazilamadi:', err.message));
 
     const t = {
         wonTitle: isTr ? '🏆 Grup Zone Savaşı Kazanıldı' : '🏆 Group Zone War Won',
@@ -780,7 +819,8 @@ app.post('/api/backup', async (req, res) => {
     const ownGroup = body.ownGroup || '';
 
     const channelId = await sendToGuildChannel(guild, 'backupChannelId', {
-        content: L(guild, `@here **${ownGroup || 'Grup'} destek istiyor!**\n${playerName} oyun içinde acil destek çağırıyor.`, `@here **${ownGroup || 'Group'} needs backup!**\n${playerName} is requesting urgent in-game support.`)
+        content: L(guild, `@here **${ownGroup || 'Grup'} destek istiyor!**\n${playerName} oyun içinde acil destek çağırıyor.`, `@here **${ownGroup || 'Group'} needs backup!**\n${playerName} is requesting urgent in-game support.`),
+        allowedMentions: { parse: ['everyone'] }
     });
     console.log(`🆘 BACKUP (guild=${guild.guildId}, kanal=${channelId || 'null'}): ${playerName} (${ownGroup})`);
 
@@ -1641,8 +1681,8 @@ app.post('/api/bot/status', async (req, res) => {
     if (!name) return res.json({ success: false, message: "name bekleniyor" });
     const data = (body.data !== undefined) ? JSON.stringify(body.data) : null;
 
-    const fields = ['name', 'data', 'updated_at'];
-    const params = [name, data, new Date()];
+    const fields = ['name', 'hwid', 'data', 'updated_at'];
+    const params = [name, req.hwid, data, new Date()];
     // group_name opsiyonel: GELMEDIYSE korunur (client acilista bos gonderip
     // kayitli adi silmesin), GELDİYSE guncellenir (bos dahil - ?gname manuel temizlik).
     if (body.groupName !== undefined) { fields.push('group_name'); params.push(String(body.groupName || '').slice(0, 255)); }
@@ -1710,15 +1750,32 @@ app.use((err, req, res, next) => {
 // MySQL may start after the bot; keep trying until the tables are ready.
 async function initDatabase() {
     for (let wait = 5000; ; wait = Math.min(wait * 2, 60000)) {
-        try { await db.init(); return console.log(`✔ Veri katmanı hazır (DB=${config.DB})`); }
+        try {
+            await db.init();
+            console.log(`✔ Veri katmanı hazır (DB=${config.DB})`);
+            return pruneAudit().catch(err => console.error('Eski komut kayitlari silinemedi:', err.message));
+        }
         catch (err) { console.error(`MySQL hazir degil (${err.code || err.message}); ${wait / 1000} sn sonra yeniden denenecek.`); }
         await new Promise(resolve => setTimeout(resolve, wait));
     }
 }
 
+// Bot oyundan duserse / geri donerse bot-komut kanalina haber ver.
+async function notifyPresence(hwid, { online, since, minutes }) {
+    const guild = await guildUtils.getGuildByHwid(hwid);
+    if (!guild?.botCommandsChannelId) return;
+    const [bot] = await db.execute('SELECT name FROM bots WHERE hwid=? ORDER BY updated_at DESC LIMIT 1', [hwid]);
+    const name = bot?.name || maskHwid(hwid);
+    const at = Math.floor(since / 1000);
+    await sendToGuildChannel(guild, 'botCommandsChannelId', { content: online
+        ? L(guild, `✅ **${name}** yeniden bağlandı (${minutes} dk kapalı kaldı).`, `✅ **${name}** is back online (was offline for ${minutes} min).`)
+        : L(guild, `⚠️ **${name}** yanıt vermiyor. Son görülme: <t:${at}:R>`, `⚠️ **${name}** stopped responding. Last seen: <t:${at}:R>`) });
+}
+
 function start() {
     process.on('unhandledRejection', err => console.error('Yakalanmamis hata:', err));
     initDatabase();
+    setInterval(createPresenceMonitor({ lastSeen: lastPoll, notify: notifyPresence }), 30000);
     client.login(config.DISCORD_BOT_TOKEN).catch(err => console.error('Discord girisi basarisiz:', err.message));
     app.listen(config.PORT, config.HOST, () => {
         console.log(`🚀 VDS Backend Aktif! ${config.HOST}:${config.PORT}`);
@@ -1727,4 +1784,4 @@ function start() {
 }
 
 if (require.main === module) start();
-module.exports = { app, client, clientAuth };
+module.exports = { app, client, clientAuth, notifyPresence };

@@ -1,6 +1,7 @@
 const { interactionTranslator } = require('../utils/i18n');
 const { SlashCommandBuilder, EmbedBuilder, MessageFlags } = require('discord.js');
 const Guild = require('../models').Guild;
+const { getLinkedHwid } = require('../utils/permissions');
 const { queueCommand } = require('../utils/commandOutbox');
 const { isOnline, replyOffline } = require('../utils/clientPresence');
 const { setPendingInteraction } = require('../utils/pendingReplies');
@@ -29,7 +30,7 @@ module.exports = {
         if (!guild || !guild.linkedHwids || guild.linkedHwids.length === 0) {
             return interaction.reply({ content: T("❌ Bağlı RakSAMP istemcisi yok.", "❌ No linked RakSAMP client."), ephemeral: true });
         }
-        const hwid = guild.linkedHwids[0];
+        const hwid = getLinkedHwid(guild);
         if (!isOnline(hwid)) return replyOffline(interaction, guild);
         const target = interaction.options.getString('oyuncu').slice(0, 63);
         const message = interaction.options.getString('mesaj').slice(0, 200);

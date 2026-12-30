@@ -800,6 +800,15 @@ void PollCommands() {
     }, "PollCommands");
 }
 
+// The backend announces the war once and opens its history row; the kill list completes it.
+void SendWarStart(const std::string &ownGroup, const std::string &red, const std::string &blue, const std::string &zone, const std::string &warId) {
+    if(!g_isEngineActive || g_sessionToken.empty()) return;
+    const auto text = [](const std::string &value) { return GameChatToUtf8(value.c_str()); };
+    const json body = {{"hwid", g_myHWID}, {"playerName", text(g_szNickName)}, {"ownGroup", text(ownGroup)},
+        {"redName", text(red)}, {"blueName", text(blue)}, {"zone", zone}, {"warId", warId}};
+    QueueBackendRequest("POST", "/api/war/start", body.dump());
+}
+
 // 13. GZ sonucu (kill list) - "gz sonucl.txt" dosyasindan okunan metni Discord zonewar kanalina embed olarak yolla
 void SendKillList(const char *redBox, const char *blueBox, const char *redName, const char *blueName,
     const char *redTag, const char *blueTag, int redKills, int blueKills, bool won,
