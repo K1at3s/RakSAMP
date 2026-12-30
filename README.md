@@ -209,6 +209,7 @@ Komut adları sunucu diline göre lokalize edilir (EN taban, TR lokalizasyon).
 | `/warstats [gun] [oyuncu]` / `/savasgecmisi` | Kayıtlı savaşlar: sonuç, skor, oyuncu toplamları |
 | `/leaderboard [gun] [olcut]` / `/siralama` | Üyeleri savaş sonuçlarına göre sıralar |
 | `/zonelog [gun] [bolge] [grup]` / `/bolgegecmisi` | El değiştiren bölgeler, bir bölgenin son bilinen sahibi |
+| `/rivals [gun] [grup]` / `/rakipler` | Rakip gruplara göre kazanma oranı; savaşların yoğun saat, gün ve bölgeleri |
 | `/waralert [durum] [rol]` / `/savasuyari` | Savaş başlayınca zone-war kanalına atılan mesaj; kapalıyken bölge kaybı haberi de gelmez (yönetici) |
 | `/activity [gun]` / `/aktiflik` | Uzun süredir oyuna girmeyen üyeler (son `/gmembers` listesinden; izinli rol veya yönetici) |
 | `/bots [sec]` / `/botlar` | Bağlı botlar; komutları alacak botu seçer (izinli rol veya yönetici) |

@@ -37,6 +37,7 @@ function buildEmbed(isTr) {
             ]),
             field(isTr ? '🏆 Savaş & Takip' : '🏆 Wars & Tracking', [
                 (isTr ? '`/savasgecmisi [gun] [oyuncu]` — ' : '`/warstats [days] [player]` — ') + (isTr ? 'kayıtlı savaşlar, kazanma oranı' : 'recorded wars, win rate'),
+                (isTr ? '`/rakipler [gun] [grup]` — ' : '`/rivals [days] [group]` — ') + (isTr ? 'rakiplere göre sonuçlar, yoğun saatler' : 'results per enemy group, busiest hours'),
                 (isTr ? '`/siralama [gun] [olcut]` — ' : '`/leaderboard [days] [sort]` — ') + (isTr ? 'savaşlarda en iyi oyuncular' : 'best players in wars'),
                 (isTr ? '`/savasuyari [durum] [rol]` — ' : '`/waralert [state] [role]` — ') + (isTr ? 'savaş başlayınca kanala mesaj' : 'message when a war starts'),
                 (isTr ? '`/aktiflik [gun]` — ' : '`/activity [days]` — ') + (isTr ? 'uzun süredir girmeyen üyeler' : 'members who stopped playing'),

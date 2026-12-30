@@ -147,6 +147,13 @@ client.channels.fetch = async id => ({ id, send: async message => sent.push({ id
         assert.match(await reply('activity', lang), /gmembers/);
         assert.match(await reply('bots', lang, {}, () => [{ name: 'MyBot', hwid: HWID }]), /MyBot/);
         assert.match(await reply('audit', lang, {}, () => [{ user_id: '5', command: 'grole', detail: 'Ali → Co-Leader', status: 'failed:member_not_found', created_at: new Date() }]), /<@5>.*member_not_found/);
+        assert.match(await reply('rivals', lang), lang === 'tr' ? /kayıtlı savaş yok/ : /No recorded war/);
+        const fights = [['Enemy', 1, '12', 19], ['ENEMY', 0, '12', 19], ['Enemy', 1, '4', 23], ['Other', 0, '4', 19]].map(([enemy_group, won, zone, hour]) =>
+            ({ enemy_group, won, zone, own_kills: 10, enemy_kills: 5, started_at: new Date(Date.UTC(2026, 5, 10, hour, 30)) }));
+        const rivals = await reply('rivals', lang, {}, () => fights);
+        assert.match(rivals, /\*\*Enemy\*\* — 2\/3[^]*%67[^]*K\/D 2\.00[^]*Other\*\* — 0\/1/);
+        assert.match(rivals, lang === 'tr' ? /22:00–23:00 — 3 savaş, %33[^]*02:00–03:00[^]*Çar — 3 savaş[^]*Per — 1 savaş/ : /22:00–23:00 — 3 wars, %33[^]*Wed — 3 wars/); // 23:30 UTC is the next day in Turkey
+        assert.match(await reply('rivals', lang, { group: 'oth' }, () => fights), /Other[^]*#4 — 1/);
         assert.match(await reply('zonelog', lang), lang === 'tr' ? /kayıtlı değişiklik yok/ : /No recorded change/);
         assert.match(await reply('zonelog', lang, { zone: 0 }, sql => sql.includes('zone_owners') ? [{ group_name: 'Enemy', seen_at: old }]
             : sql.includes('COUNT(*)') ? [{ changes: 30, won: '4', lost: '1' }] : [{ zone: 0, old_group: 'Enemy', new_group: 'Test', source: 'war', changed_at: old }]),

@@ -204,6 +204,7 @@ Command names are localized per server language (English base, Turkish localizat
 | `/warstats [days] [player]` / `/savasgecmisi` | Recorded wars: result, score, player totals |
 | `/leaderboard [days] [sort]` / `/siralama` | Ranks members by their war results |
 | `/zonelog [days] [zone] [group]` / `/bolgegecmisi` | Zones that changed hands, last known owner of a zone |
+| `/rivals [days] [group]` / `/rakipler` | Win rate per enemy group; busiest war hours, days and zones |
 | `/waralert [state] [role]` / `/savasuyari` | Message sent to the zone-war channel when a war starts; off also stops the zone loss messages (manager) |
 | `/activity [days]` / `/aktiflik` | Members who have not been in game lately (from the last `/gmembers` list; allowed role or manager) |
 | `/bots [select]` / `/botlar` | Linked bots; selects the one that receives commands (allowed role or manager) |

@@ -93,4 +93,4 @@ async function playerTotals(db, guildId, days, { sort = 'kills', player = '', li
 
 const ratio = (kills, deaths) => (kills / Math.max(deaths, 1)).toFixed(2);
 
-module.exports = { createWarHistory, parseKillBox, warStartedAt, warSummary, playerTotals, ratio };
+module.exports = { createWarHistory, parseKillBox, warStartedAt, warSummary, playerTotals, ratio, since };
