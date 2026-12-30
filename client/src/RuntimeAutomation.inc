@@ -145,6 +145,15 @@ bool RuntimeGateGroupCommand(const char *raw, int sender) {
     const char *serialized[] = { "?zscan", "?zgo", "?za", "?zattack", "?zsnip", "?zf", "?zlist", "?zwho", "?gstats", "?astats", "?gname", "?zgrp", "?tagscan", "?gmembers", "?grole", "?grank", "?gkick", "?gz", "?gz2", "?pl" };
     bool managed = false; for(const char *name : serialized) if(token == name) managed = true;
     if(!managed || actor.empty()) return false;
+    // A new target replaces the running sniper chain instead of waiting behind it. As with
+    // ?iptal, only the bot or the person who started the chain can end it this way.
+    const bool sniping = g_ztkActive || g_ztkAttackPending || g_ztkAskNext || g_snipInterrupt;
+    const bool hasTarget = command.find_first_not_of(" #", token.size()) != std::string::npos;
+    if(token == "?zsnip" && hasTarget && sniping && (self || actor == s_operationActor)) {
+        Log("[ZSNIP] New target: the previous chain is cancelled.");
+        CancelManualAutomation(); s_operationActor.clear(); s_operationAt = 0;
+        g_bridgeSuppressEcho++; sendChat((char*)LM("!Onceki sniper zinciri iptal edildi.", "!Previous sniper chain cancelled."));
+    }
     QueuedOperation item; item.command = command; item.actor = actor; item.sender = sender;
     item.group = g_myGroupName; item.generation = s_automationGeneration; item.started = ClientTick();
     if(s_operations.Push(item, ClientOptions().operationQueueLimit)) {

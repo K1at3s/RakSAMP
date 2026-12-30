@@ -241,6 +241,21 @@
                            "text":  "ZONE WAR: TestGroup vs EnemyGroup"
                        },
                        {
+                           "type":  "pump"
+                       },
+                       {
+                           "type":  "message",
+                           "text":  "ZONE WAR: TestGroup vs EnemyGroup"
+                       },
+                       {
+                           "type":  "pump"
+                       },
+                       {
+                           "type":  "expect_http_count",
+                           "prefix":  "POST /api/war/start",
+                           "count":  1
+                       },
+                       {
                            "type":  "sniper_tick"
                        },
                        {
@@ -265,6 +280,155 @@
                        {
                            "type":  "command",
                            "text":  "?iptal"
+                       }
+                   ]
+    },
+    {
+        "name":  "sniper-new-target-replaces-running-chain",
+        "events":  [
+                       {
+                           "type":  "setup"
+                       },
+                       {
+                           "type":  "zone",
+                           "id":  5
+                       },
+                       {
+                           "type":  "zone",
+                           "id":  6,
+                           "base":  100
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?zsnip 5"
+                       },
+                       {
+                           "type":  "tick"
+                       },
+                       {
+                           "type":  "dialog",
+                           "title":  "UIF - Group Members",
+                           "text":  "Name\tRank\tRole\tLast Active\nReplayBot\tBoss\tCo-Leader\tNow",
+                           "style":  2
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?yes"
+                       },
+                       {
+                           "type":  "expect_command_prefix",
+                           "text":  "/pos 25.00 25.00"
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?zsnip 6"
+                       },
+                       {
+                           "type":  "expect_chat_contains",
+                           "text":  "Previous sniper chain cancelled"
+                       },
+                       {
+                           "type":  "tick"
+                       },
+                       {
+                           "type":  "dialog",
+                           "title":  "UIF - Group Members",
+                           "text":  "Name\tRank\tRole\tLast Active\nReplayBot\tBoss\tCo-Leader\tNow",
+                           "style":  2
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?yes"
+                       },
+                       {
+                           "type":  "expect_command_prefix",
+                           "text":  "/pos 125.00 125.00"
+                       },
+                       {
+                           "type":  "advance",
+                           "ms":  6001
+                       },
+                       {
+                           "type":  "sniper_tick"
+                       },
+                       {
+                           "type":  "zone_dialog",
+                           "text":  "Zone Name: # 6\nThis zone is owned by group \"EnemyGroup\"."
+                       },
+                       {
+                           "type":  "expect_command",
+                           "text":  "/gz"
+                       }
+                   ]
+    },
+    {
+        "name":  "sniper-chain-is-not-replaced-by-another-player",
+        "events":  [
+                       {
+                           "type":  "setup"
+                       },
+                       {
+                           "type":  "zone",
+                           "id":  5
+                       },
+                       {
+                           "type":  "zone",
+                           "id":  6,
+                           "base":  100
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?zsnip 5"
+                       },
+                       {
+                           "type":  "tick"
+                       },
+                       {
+                           "type":  "dialog",
+                           "title":  "UIF - Group Members",
+                           "text":  "Name\tRank\tRole\tLast Active\nReplayBot\tBoss\tCo-Leader\tNow",
+                           "style":  2
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?yes"
+                       },
+                       {
+                           "type":  "expect_command_prefix",
+                           "text":  "/pos 25.00 25.00"
+                       },
+                       {
+                           "type":  "player",
+                           "id":  2,
+                           "name":  "Other"
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?zsnip 6",
+                           "sender":  2
+                       },
+                       {
+                           "type":  "expect",
+                           "queued":  1
+                       },
+                       {
+                           "type":  "command",
+                           "text":  "?zsnip"
+                       },
+                       {
+                           "type":  "advance",
+                           "ms":  6001
+                       },
+                       {
+                           "type":  "sniper_tick"
+                       },
+                       {
+                           "type":  "zone_dialog",
+                           "text":  "Zone Name: # 5\nThis zone is owned by group \"EnemyGroup\"."
+                       },
+                       {
+                           "type":  "expect_command",
+                           "text":  "/gz"
                        }
                    ]
     }

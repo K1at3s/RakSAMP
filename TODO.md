@@ -12,4 +12,4 @@
 
 ## Bekleyen
 - [ ] Zincir testi (canlı: ?zsnip <tag> → saldırı → ?yes → sonraki zone)
-- [ ] Zincir sırasında ?zsnip ile yeni komut gelirse eski zinciri iptal et
+- [x] Zincir sırasında ?zsnip ile yeni komut gelirse eski zinciri iptal et
