@@ -24,6 +24,8 @@ const Guild = db.model('guilds', {
         activeHwid: { col: 'active_hwid', type: 'text', def: null },
         warAlertEnabled: { col: 'war_alert_enabled', type: 'int', def: 1 },
         warAlertRoleId: { col: 'war_alert_role_id', type: 'text', def: null },
+        weeklyReportEnabled: { col: 'weekly_report_enabled', type: 'int', def: 1 },
+        weeklyReportWeek: { col: 'weekly_report_week', type: 'text', def: null },
         createdAt: { col: 'created_at', type: 'text', def: () => new Date().toISOString() }
     }
 });

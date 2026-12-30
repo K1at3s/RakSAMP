@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS guilds (
     active_hwid VARCHAR(255) NULL,             -- /bots: komutları alacak bot (boş = otomatik)
     war_alert_enabled TINYINT NULL DEFAULT 1,  -- /waralert: savaş başlayınca kanala mesaj
     war_alert_role_id VARCHAR(255) NULL,       -- /waralert: etiketlenecek rol
+    weekly_report_enabled TINYINT NULL DEFAULT 1, -- /weeklyreport: pazartesi raporu
+    weekly_report_week VARCHAR(255) NULL,      -- raporu gönderilen son hafta (pazartesi tarihi)
     created_at VARCHAR(64) NULL
 );
 

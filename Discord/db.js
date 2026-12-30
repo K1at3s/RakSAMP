@@ -193,6 +193,8 @@ async function init() {
     await p.execute(`ALTER TABLE guilds ADD COLUMN active_hwid VARCHAR(255) NULL`).catch(() => {});
     await p.execute(`ALTER TABLE guilds ADD COLUMN war_alert_enabled TINYINT NULL DEFAULT 1`).catch(() => {});
     await p.execute(`ALTER TABLE guilds ADD COLUMN war_alert_role_id VARCHAR(255) NULL`).catch(() => {});
+    await p.execute(`ALTER TABLE guilds ADD COLUMN weekly_report_enabled TINYINT NULL DEFAULT 1`).catch(() => {});
+    await p.execute(`ALTER TABLE guilds ADD COLUMN weekly_report_week VARCHAR(255) NULL`).catch(() => {});
     await p.execute(`ALTER TABLE licenses ADD COLUMN device_key_id VARCHAR(255) NULL`).catch(() => {});
     // Grup log (?post) + bot komut kanallari (yeni) — mevcut tabloya kolon ekle
     await p.execute(`ALTER TABLE guilds ADD COLUMN group_log_channel_id VARCHAR(255) NULL`).catch(() => {});

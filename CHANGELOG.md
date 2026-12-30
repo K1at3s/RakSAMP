@@ -6,6 +6,7 @@
 ### Yeni
 - **Pencere (Dear ImGui)**: canlı log, zone listesi ve haritası, üye listesi, savaş sayacı, ışınlanma noktaları, ayarlar ve araçlar.
 - **Savaş geçmişi**: `/warstats`, `/leaderboard`; savaş başlayınca bir kez uyarı (`/waralert`, isteğe bağlı rol etiketi).
+- **Haftalık rapor**: pazartesi 10:00'da zone-war kanalına; `/weeklyreport` ile önizlenir veya kapatılır. Varsayılan olarak açıktır.
 - **Rakip analizi**: `/rivals` ile gruplara göre kazanma oranı ve savaşların yoğun saatleri.
 - **Bölge geçmişi**: `/zonelog`; grubun bölgesi el değiştirirse zone-war kanalına haber.
 - **Otomatik yeniden başlatma**: `client/Watch-RakSAMPClient.ps1` ve `Discord/supervise.js` çöken client veya backend'i yeniden açar.
@@ -38,6 +39,7 @@
 ### New
 - **Window (Dear ImGui)**: live log, zone list and map, member list, war clock, teleports, settings and tools.
 - **War history**: `/warstats`, `/leaderboard`; one alert when a war starts (`/waralert`, optional role mention).
+- **Weekly report**: Mondays at 10:00 Turkish time in the zone-war channel; `/weeklyreport` previews it or turns it off. On by default.
 - **Rivals**: `/rivals` shows the win rate per enemy group and the busiest war hours.
 - **Zone history**: `/zonelog`; a message in the zone-war channel when a zone of your group changes hands.
 - **Automatic restart**: `client/Watch-RakSAMPClient.ps1` and `Discord/supervise.js` start a crashed client or backend again.

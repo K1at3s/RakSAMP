@@ -21,6 +21,7 @@ RakSAMP, **UIF (United Islands Freeroam)** sunucusu için geliştirilmiş otomat
 - **Güvenlik komutları** — `?changepass` / `?email` yalnızca PM + yetkili isimlerle, UIF input menüsü otomasyonuyla.
 - **Pencere** — canlı log, menü satırında savaş sayacı, zone listesi ve haritası (sahip, yanıp sönen, botun yeri, ?zgo/?zsnip/?za düğmeleri), üye listesi, ışınlanma noktaları ve ayarlar.
 - **Savaş geçmişi** — her savaş MySQL'e yazılır; `/warstats`, `/leaderboard` ve savaş başlangıç uyarısı (`/waralert`).
+- **Haftalık rapor** — pazartesi 10:00'da savaş sonuçları, en iyi oyuncular, bölgeler ve girmeyen üyeler zone-war kanalına yazılır (`/weeklyreport` ile önizle, aç veya kapat).
 - **Bölge geçmişi** — hangi bölge kimden kime geçti (`/zonelog`); grubun bir bölgeyi savaş dışında kaybeder veya kazanırsa zone-war kanalına haber. Tarama yalnızca yanıp sönen bölgeleri okur, bu yüzden saat değişikliğin fark edildiği andır.
 - **Takip** — bot iki dakika ses vermezse Discord'a uyarı, üye aktifliği (`/activity`) ve kalıcı komut kaydı (`/audit`).
 
@@ -208,6 +209,7 @@ Komut adları sunucu diline göre lokalize edilir (EN taban, TR lokalizasyon).
 | `/setallowedrole [rol]` | Grup komutları için izinli rol (boş = yalnızca yöneticiler) |
 | `/warstats [gun] [oyuncu]` / `/savasgecmisi` | Kayıtlı savaşlar: sonuç, skor, oyuncu toplamları |
 | `/leaderboard [gun] [olcut]` / `/siralama` | Üyeleri savaş sonuçlarına göre sıralar |
+| `/weeklyreport [durum]` / `/haftalikrapor` | Son 7 günün özeti; pazartesi raporunu açar veya kapatır (yönetici) |
 | `/zonelog [gun] [bolge] [grup]` / `/bolgegecmisi` | El değiştiren bölgeler, bir bölgenin son bilinen sahibi |
 | `/rivals [gun] [grup]` / `/rakipler` | Rakip gruplara göre kazanma oranı; savaşların yoğun saat, gün ve bölgeleri |
 | `/waralert [durum] [rol]` / `/savasuyari` | Savaş başlayınca zone-war kanalına atılan mesaj; kapalıyken bölge kaybı haberi de gelmez (yönetici) |

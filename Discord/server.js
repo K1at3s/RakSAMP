@@ -22,6 +22,7 @@ const { saveRoster } = require('./utils/memberActivity');
 const { pruneAudit } = require('./utils/commandAudit');
 const { loadTls, createListener } = require('./utils/tls');
 const { createDailyBackup, runBackup, findMysqlBin } = require('./utils/dailyBackup');
+const { createWeeklyReports } = require('./utils/weeklyReport');
 const warResultDelivery = createWarResultDelivery(db.execute);
 const warHistory = createWarHistory(db);
 const zoneHistory = createZoneHistory(db);
@@ -1838,6 +1839,8 @@ function start() {
     catch (err) { console.error('HTTPS baslatilamadi:', err.message); process.exit(1); }
     initDatabase().then(startDailyBackup);
     setInterval(createPresenceMonitor({ lastSeen: lastPoll, notify: notifyPresence }), 30000);
+    const sendWeeklyReports = createWeeklyReports({ db, Guild, send: sendToGuildChannel });
+    setInterval(() => sendWeeklyReports().catch(err => console.error('Haftalik rapor:', err.message)), 10 * 60000);
     connectDiscord(() => new REST().setToken(config.DISCORD_BOT_TOKEN).get(Routes.gatewayBot()));
     createListener(app, tls).listen(config.PORT, config.HOST, () => {
         console.log(`🚀 VDS Backend Aktif! ${tls ? 'https' : 'http'}://${config.HOST}:${config.PORT}`);

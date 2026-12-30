@@ -147,6 +147,7 @@ client.channels.fetch = async id => ({ id, send: async message => sent.push({ id
         assert.match(await reply('activity', lang), /gmembers/);
         assert.match(await reply('bots', lang, {}, () => [{ name: 'MyBot', hwid: HWID }]), /MyBot/);
         assert.match(await reply('audit', lang, {}, () => [{ user_id: '5', command: 'grole', detail: 'Ali → Co-Leader', status: 'failed:member_not_found', created_at: new Date() }]), /<@5>.*member_not_found/);
+        assert.match(await reply('weeklyreport', lang), lang === 'tr' ? /açık[^]*Kayıtlı savaş yok/ : /is \*\*on[^]*No recorded war/);
         assert.match(await reply('rivals', lang), lang === 'tr' ? /kayıtlı savaş yok/ : /No recorded war/);
         const fights = [['Enemy', 1, '12', 19], ['ENEMY', 0, '12', 19], ['Enemy', 1, '4', 23], ['Other', 0, '4', 19]].map(([enemy_group, won, zone, hour]) =>
             ({ enemy_group, won, zone, own_kills: 10, enemy_kills: 5, started_at: new Date(Date.UTC(2026, 5, 10, hour, 30)) }));
@@ -169,6 +170,16 @@ client.channels.fetch = async id => ({ id, send: async message => sent.push({ id
         await connectDiscord(async () => { throw Object.assign(new Error('401'), { status: 401 }); }, async () => assert.fail('waited with a refused token'));
         assert.strictEqual(logins, 1);
         client.login = login; console.error = error;
+    }
+    // Weekly report: Monday 10:00 to Tuesday 10:00 in Turkey, about Monday to Sunday.
+    {
+        const { dueWeek } = require('./utils/weeklyReport');
+        const utc = (...parts) => Date.UTC(2026, 11, ...parts); // 28 December 2026 is a Monday
+        assert.equal(dueWeek(utc(28, 6, 59)), null);
+        assert.deepEqual(dueWeek(utc(28, 7)), { from: utc(20, 21), to: utc(27, 21), key: '2026-12-28' });
+        assert.equal(dueWeek(utc(29, 6, 59)).key, '2026-12-28');
+        assert.equal(dueWeek(utc(29, 7)), null);
+        assert.equal(dueWeek(utc(27, 23)), null); // already Monday in Turkey, but before 10:00
     }
     // Daily backup: due once a day, made up for when missed, one notice per streak of failures.
     {

@@ -146,6 +146,32 @@ async function main() {
         await pruneAudit();
         assert.deepEqual((await db.execute('SELECT id, status FROM command_audit')).map(row => [row.id, row.status]), [['1', 'succeeded']]);
 
+        // Weekly report: sent once per week and server, tried again when Discord was unreachable.
+        const { createWeeklyReports, collect, render, dueWeek } = require('./utils/weeklyReport');
+        const monday = Date.UTC(2026, 11, 28, 7), week = dueWeek(monday);
+        for (const [id, own, extra] of [['weekly', 'Weekly', { zoneWarChannelId: 'c' }], ['weekly-off', 'Weekly', { zoneWarChannelId: 'c', weeklyReportEnabled: false }], ['weekly-empty', 'Nobody', { botCommandsChannelId: 'c' }], ['weekly-nowhere', 'Weekly', {}]])
+            await Guild.create({ guildId: id, groupName: own, linkedHwids: [], ...extra });
+        const wars = [['w0', week.from - 1000, 1, 'Foe'], ['w1', week.from, 1, 'Foe'], ['w2', week.to - 1000, 0, 'Foe'], ['w3', week.to, 1, 'Foe']];
+        for (const [id, time, won, enemy] of wars) {
+            await db.execute('INSERT INTO war_results (hwid, war_id, guild_id, own_group, enemy_group, zone, started_at, ended_at, won, own_kills, enemy_kills) VALUES (?,?,?,?,?,?,?,?,?,?,?)', ['W', id, 'weekly', 'Weekly', enemy, '5', new Date(time), new Date(time), won, 10, 4]);
+            await db.execute('INSERT INTO war_player_stats (hwid, war_id, player, kills, assists, deaths, damage) VALUES (?,?,?,?,?,?,?)', ['W', id, 'Ali', 7, 1, 2, 900]);
+        }
+        await db.query('INSERT INTO zone_changes (zone, old_group, new_group, source, changed_at) VALUES ?', [[[5, 'Foe', 'WEEKLY', 'war', new Date(week.from)], [6, 'Weekly', 'Foe', 'scan', new Date(week.to - 1000)], [7, 'Weekly', 'Foe', 'scan', new Date(week.to)]]]);
+        await saveRoster(db, 'weekly', [{ name: 'Ali', lastActive: 'Online' }, { name: 'Veli', lastActive: '20 days ago' }], monday);
+        const report = await collect(db, await Guild.findOne({ guildId: 'weekly' }), week.from, week.to, monday);
+        assert.deepEqual([report.week.total.wars, report.week.total.wins, report.before.wars, report.gained, report.lost, report.inactive, report.members], [2, 1, 1, [5], [6], ['Veli'], 2]);
+        assert.deepEqual(report.players.map(row => [row.player, Number(row.wars), Number(row.kills)]), [['Ali', 2, 14]]);
+        for (const tr of [true, false]) {
+            const text = JSON.stringify(render(report, { groupName: 'Weekly' }, tr));
+            assert.match(text, tr ? /21 Aralık – 27 Aralık[^]*2 savaş, 1 galibiyet \(%50\)[^]*Önceki hafta: 1 savaş[^]*14 öldürme[^]*Kaybedilen: 1 #6[^]*1\/2[^]*Veli/ : /21 December – 27 December[^]*2 wars, 1 won \(50%\)/);
+        }
+        let reachable = false, today = monday; const reports = [];
+        const weekly = createWeeklyReports({ db, Guild, now: () => today, send: async (to, field) => { reports.push(`${to.guildId} ${field}`); return reachable ? 'c' : null; } });
+        assert.equal(await weekly(), 0); reachable = true;
+        assert.deepEqual([await weekly(), await weekly()], [1, 0]);
+        assert.deepEqual(reports, ['weekly zoneWarChannelId', 'weekly zoneWarChannelId']);
+        today += 2 * 86400000; assert.equal(await weekly(), 0);
+
         // The backup the backend makes by itself: a full dump with its checksum, and a readable reason on failure.
         const { runBackup, findMysqlBin, newestBackup } = require('./utils/dailyBackup');
         const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'raksamp-backup-'));

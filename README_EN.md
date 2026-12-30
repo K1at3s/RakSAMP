@@ -21,6 +21,7 @@ RakSAMP is an automated group bot for the **UIF (United Islands Freeroam)** serv
 - **Security commands** — `?changepass` / `?email` PM-only with whitelisted names, UIF input menu automation.
 - **Window** — live log, war clock in the menu row, zone list and map (owner, flashing, bot position, ?zgo/?zsnip/?za buttons), member list, teleports and settings.
 - **War history** — every war is stored in MySQL; `/warstats`, `/leaderboard` and a war start alert (`/waralert`).
+- **Weekly report** — war results, best players, zones and inactive members are posted to the zone-war channel on Mondays at 10:00 Turkish time (preview it or turn it on and off with `/weeklyreport`).
 - **Zone history** — which zone went from whom to whom (`/zonelog`); a message in the zone-war channel when your group loses or gains a zone outside its own wars. A scan only reads flashing zones, so the time is when the change was noticed.
 - **Monitoring** — a Discord notice when the bot is silent for two minutes, member activity (`/activity`) and a persistent command log (`/audit`).
 
@@ -203,6 +204,7 @@ Command names are localized per server language (English base, Turkish localizat
 | `/setallowedrole [role]` | Allowed role for group commands (blank = managers only) |
 | `/warstats [days] [player]` / `/savasgecmisi` | Recorded wars: result, score, player totals |
 | `/leaderboard [days] [sort]` / `/siralama` | Ranks members by their war results |
+| `/weeklyreport [state]` / `/haftalikrapor` | Summary of the last 7 days; turns the Monday report on or off (manager) |
 | `/zonelog [days] [zone] [group]` / `/bolgegecmisi` | Zones that changed hands, last known owner of a zone |
 | `/rivals [days] [group]` / `/rakipler` | Win rate per enemy group; busiest war hours, days and zones |
 | `/waralert [state] [role]` / `/savasuyari` | Message sent to the zone-war channel when a war starts; off also stops the zone loss messages (manager) |

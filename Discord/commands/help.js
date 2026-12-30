@@ -39,6 +39,7 @@ function buildEmbed(isTr) {
                 (isTr ? '`/savasgecmisi [gun] [oyuncu]` — ' : '`/warstats [days] [player]` — ') + (isTr ? 'kayıtlı savaşlar, kazanma oranı' : 'recorded wars, win rate'),
                 (isTr ? '`/rakipler [gun] [grup]` — ' : '`/rivals [days] [group]` — ') + (isTr ? 'rakiplere göre sonuçlar, yoğun saatler' : 'results per enemy group, busiest hours'),
                 (isTr ? '`/siralama [gun] [olcut]` — ' : '`/leaderboard [days] [sort]` — ') + (isTr ? 'savaşlarda en iyi oyuncular' : 'best players in wars'),
+                (isTr ? '`/haftalikrapor [durum]` — ' : '`/weeklyreport [state]` — ') + (isTr ? 'son 7 günün özeti; pazartesi raporu' : 'last 7 days; the Monday report'),
                 (isTr ? '`/savasuyari [durum] [rol]` — ' : '`/waralert [state] [role]` — ') + (isTr ? 'savaş başlayınca kanala mesaj' : 'message when a war starts'),
                 (isTr ? '`/aktiflik [gun]` — ' : '`/activity [days]` — ') + (isTr ? 'uzun süredir girmeyen üyeler' : 'members who stopped playing'),
                 (isTr ? '`/botlar [sec]` — ' : '`/bots [select]` — ') + (isTr ? 'bağlı botlar, komutları alacak bot' : 'linked bots and which one gets commands'),
