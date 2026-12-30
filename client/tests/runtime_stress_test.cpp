@@ -39,7 +39,7 @@ int main(int argc, char **argv) {
     unsigned int generation = 1;
     int lastPrinted = -1;
     {
-        BackendHttpQueue queue("http://127.0.0.1:" + std::to_string(port));
+        BackendHttpQueue queue(BackendAddress{"http://127.0.0.1:" + std::to_string(port), ""});
         while(std::chrono::steady_clock::now() - start < std::chrono::seconds(seconds)) {
             ++ticks;
             for(int i = 0; i < 6; ++i) {
@@ -79,7 +79,7 @@ int main(int argc, char **argv) {
                 assert(restarted.Ack("BOT-A", second["warId"].get<std::string>()));
                 // A separate closed loopback port exercises actual connection failure.
                 httplib::Server unused; const int closed = unused.bind_to_any_port("127.0.0.1"); assert(closed > 0); unused.stop();
-                BackendHttpQueue offline("http://127.0.0.1:" + std::to_string(closed));
+                BackendHttpQueue offline(BackendAddress{"http://127.0.0.1:" + std::to_string(closed), ""});
                 bool done = false;
                 assert(offline.Submit("GET", "/", "", [&](const BackendResponse &response) { assert(!response); done = true; ++offlineFailures; }));
                 const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);

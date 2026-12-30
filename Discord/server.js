@@ -19,6 +19,7 @@ const { sendWarResult } = require('./utils/discordNotifier');
 const { createWarHistory } = require('./utils/warHistory');
 const { saveRoster } = require('./utils/memberActivity');
 const { pruneAudit } = require('./utils/commandAudit');
+const { loadTls, createListener } = require('./utils/tls');
 const warResultDelivery = createWarResultDelivery(db.execute);
 const warHistory = createWarHistory(db);
 
@@ -1787,11 +1788,15 @@ async function notifyPresence(hwid, { online, since, minutes }) {
 
 function start() {
     process.on('unhandledRejection', err => console.error('Yakalanmamis hata:', err));
+    let tls; // never fall back to plain HTTP when a certificate was asked for
+    try { tls = loadTls(config.TLS); }
+    catch (err) { console.error('HTTPS baslatilamadi:', err.message); process.exit(1); }
     initDatabase();
     setInterval(createPresenceMonitor({ lastSeen: lastPoll, notify: notifyPresence }), 30000);
     connectDiscord(() => new REST().setToken(config.DISCORD_BOT_TOKEN).get(Routes.gatewayBot()));
-    app.listen(config.PORT, config.HOST, () => {
-        console.log(`🚀 VDS Backend Aktif! ${config.HOST}:${config.PORT}`);
+    createListener(app, tls).listen(config.PORT, config.HOST, () => {
+        console.log(`🚀 VDS Backend Aktif! ${tls ? 'https' : 'http'}://${config.HOST}:${config.PORT}`);
+        if (tls) console.log(`   Sertifika SHA-256 (istemcide backend_certificate): ${tls.fingerprint}\n   Gecerlilik sonu: ${tls.validTo}`);
         if (config.HOST === '127.0.0.1') console.log('   Yalnizca bu bilgisayardaki istemciler baglanabilir; uzak istemciler icin .env: HOST=0.0.0.0');
     }).on('error', err => { console.error('API baslatilamadi:', err.message); process.exit(1); });
 }

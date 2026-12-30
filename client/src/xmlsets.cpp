@@ -55,6 +55,8 @@ int LoadSettings()
             const char *base = automation->Attribute("backend_url");
             if(base && !ValidBackendUrl(base)) { Log("[CONFIG] Invalid backend_url"); return 0; }
             if(base) { o.backendUrl = base; while(o.backendUrl.size() > 8 && o.backendUrl.back() == '/') o.backendUrl.pop_back(); }
+            const char *fingerprint = automation->Attribute("backend_certificate");
+            if(!CertificateFingerprint(fingerprint ? fingerprint : "", o.backendCertificate)) { Log("[CONFIG] Invalid backend_certificate (SHA-256, 64 hex digits)"); return 0; }
             if(const char *names = automation->Attribute("owner_names")) o.ownerNames = names;
             if(const char *names = automation->Attribute("account_admins")) o.accountAdmins = names;
             struct Option { const char *name; unsigned int *value; unsigned int low, high; } values[] = {
@@ -273,7 +275,7 @@ bool ApplyClientSettings(const char *nick, const char *host, int port, const cha
 	else if(port < 1 || port > 65535)
 		error = "port (1-65535)";
 	else if(!ValidBackendUrl(base))
-		error = "backend URL (http://host:port)";
+		error = "backend URL (http://host:port or https://host:port)";
 	else
 		error.clear();
 	if(!error.empty()) return false;

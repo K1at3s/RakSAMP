@@ -28,7 +28,7 @@ extern int g_plTargetId;
 // bilinir). Boyut: SA-MP max 1000 oyuncu (MAX_PLAYERS ile ayni; Security.cpp main.h
 // bagimliligi olmasin diye burada sabit). MAX_PLAYERS degeri (1004) ILE AYNI olmali:
 // g_playerCache tum gecerli player slotlarini (0..MAX_PLAYERS-1) tutar; kucuk olursa
-// dongu OOB yazip sonraki globalleri (or. BackendHttpQueue::base_) bozar.
+// dongu OOB yazip sonraki globalleri (or. BackendHttpQueue::address_) bozar.
 // netrpc.cpp'de static_assert ile dogrulanir.
 #define PLAYER_CACHE_SIZE 1004
 struct stPlayerCache { char szName[64]; double dLoss; int iFps; int iPing; unsigned long dwTime; };

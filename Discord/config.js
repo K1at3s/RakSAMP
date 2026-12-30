@@ -29,6 +29,8 @@ module.exports = {
     PORT: Number.parseInt(process.env.PORT || '3001', 10),
     // Only this computer by default. Set HOST=0.0.0.0 when clients connect from other machines.
     HOST: process.env.HOST || '127.0.0.1',
+    // Both set: the API is served over HTTPS (see make-certificate.js).
+    TLS: { certFile: process.env.TLS_CERT_FILE || '', keyFile: process.env.TLS_KEY_FILE || '' },
     DISCORD_BOT_TOKEN: botToken,
     DB: 'mysql',
     MYSQL: {

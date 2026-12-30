@@ -111,7 +111,7 @@ static void TestBackgroundHttp() {
     assert(port > 0);
     std::thread listener([&] { server.listen_after_bind(); });
     {
-        BackendHttpQueue queue("http://127.0.0.1:" + std::to_string(port));
+        BackendHttpQueue queue(BackendAddress{"http://127.0.0.1:" + std::to_string(port), ""});
         const auto mainThread = std::this_thread::get_id();
         bool completed = false;
         assert(queue.Submit("GET", "/slow", "", [&](const BackendResponse &res) {
@@ -138,7 +138,7 @@ static void TestBackgroundHttp() {
         assert(timedOut);
     }
     server.stop(); listener.join();
-    BackendHttpQueue offline("http://127.0.0.1:" + std::to_string(port));
+    BackendHttpQueue offline(BackendAddress{"http://127.0.0.1:" + std::to_string(port), ""});
     bool failed = false;
     assert(offline.Submit("GET", "/", "", [&](const BackendResponse &res) { assert(!res); failed = true; }));
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(4);

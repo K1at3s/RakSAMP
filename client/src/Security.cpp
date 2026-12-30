@@ -28,11 +28,11 @@ using json = nlohmann::json;
 
 // VDS Backend taban adresi (main.cpp handshake ile ayni kalmali)
 static const std::string &g_backendBase = ClientOptions().backendUrl;
-static BackendHttpQueue &BackendQueue() { static BackendHttpQueue queue(g_backendBase); return queue; }
+static BackendHttpQueue &BackendQueue() { static BackendHttpQueue queue(CurrentBackend()); return queue; }
 // Called on the game thread. The next request goes to the new address.
 void SetBackendBase(const std::string &base) {
     ClientOptions().backendUrl = base;
-    if(!ClientReplay().enabled) BackendQueue().SetBase(base);
+    if(!ClientReplay().enabled) BackendQueue().SetAddress(CurrentBackend());
 }
 void PumpBackendHttp() {
     if(ClientReplay().enabled) {
@@ -180,9 +180,8 @@ bool PerformSecurityHandshake(const std::string& serverUrl, const char *nick) {
         return false;
     }
 
-    httplib::Client cli(serverUrl);
-    SetBackendTimeouts(cli);
-    auto res = cli.Post("/api/handshake", HandshakeBody(), "application/json");
+    std::string certificateError;
+    const BackendResponse res = SendBackendRequest(BackendAddress{serverUrl, ClientOptions().backendCertificate}, "POST", "/api/handshake", HandshakeBody(), "", &certificateError);
     if (res && res->status == 200 && AcceptSession(res->body)) {
         g_isEngineActive = true;
         std::cout << "[LISANS ONAYLANDI] Sunucuya baglaniliyor...\n";
@@ -193,7 +192,10 @@ bool PerformSecurityHandshake(const std::string& serverUrl, const char *nick) {
     std::string code, message;
     int exitCode = EXIT_TRY_AGAIN;
     try { if(res) code = json::parse(res->body).value("errorCode", ""); } catch(...) {}
-    if(!res)
+    if(!certificateError.empty()) {
+        exitCode = EXIT_NEEDS_USER;
+        message = "Backend sertifikasi kabul edilmedi: " + serverUrl + "\n\n" + certificateError + "\n\nBackend acilirken yazdigi SHA-256 degerini RakSAMPClient.xml icindeki backend_certificate alanina yazin.";
+    } else if(!res)
         message = "Backend sunucusuna ulasilamadi: " + serverUrl + "\n\nDiscord botunun (backend) calistigindan ve adresin dogru oldugundan emin olun.";
     else if(code == "CLIENT_OUTDATED" || res->status == 426) {
         exitCode = EXIT_NEEDS_USER;

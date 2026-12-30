@@ -41,7 +41,13 @@ Update and rollback instructions are included with every release. The bundled `U
 
 ### Clients on other computers
 
-By default the backend listens on its own computer only (`HOST=127.0.0.1`). If clients run elsewhere, set `HOST=0.0.0.0` in `.env` and open the port in the firewall for their addresses only. The traffic is plain HTTP; use a VPN or a tunnel when it crosses the internet.
+By default the backend listens on its own computer only (`HOST=127.0.0.1`). If clients run elsewhere, set `HOST=0.0.0.0` in `.env` and open the port in the firewall for their addresses only. The traffic is plain HTTP by default. Turn on HTTPS when it crosses the internet:
+
+1. Run `bun make-certificate.js <IP or name of the server>` in `Discord/`. It creates `tls/backend.crt` and the secret `tls/backend.key`.
+2. Add the `TLS_CERT_FILE` and `TLS_KEY_FILE` lines it prints to `.env` and restart the backend.
+3. In `RakSAMPClient.xml` of every client set `backend_url="https://<address>:3001"` and `backend_certificate="<SHA-256>"`.
+
+The client accepts this certificate only; when it sees another one it stops before the device key or the session is sent. With a certificate Windows already trusts, such as Let's Encrypt, leave `backend_certificate` empty. While HTTPS is on, plain HTTP does not work on that port, so a client on the backend's own computer uses `https://127.0.0.1:3001` too.
 
 ### Upgrading
 

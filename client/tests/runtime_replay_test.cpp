@@ -144,6 +144,21 @@ static int SettingsCheck() {
     assert(ReloadSettings());
     assert(pm("boss", "?changepass x") && pm("Second", "?email x") && !pm("Oreyoo", "?changepass x") && !pm("Sec", "?email x"));
     assert(SaveSettings() && ReloadSettings() && ClientOptions().accountAdmins == "Boss , Second" && ClientOptions().ownerNames.empty());
+    // The certificate fingerprint is read as the usual tools print it; a damaged one must not be ignored.
+    const std::string digits(64, 'a'); std::string print = "x";
+    assert(CertificateFingerprint("", print) && print.empty() && CertificateFingerprint(digits.c_str(), print) && print == digits);
+    assert(CertificateFingerprint(("AA:" + digits.substr(2)).c_str(), print) && print == digits);
+    assert(!CertificateFingerprint("aa:bb", print) && !CertificateFingerprint((digits + "0").c_str(), print) && !CertificateFingerprint(std::string(64, 'g').c_str(), print));
+    const auto withAutomation = [](const std::string &attributes) {
+        std::ofstream("RakSAMPClient.xml") << "<RakSAMPClient clientversion=\"0.3.7\" followplayer=\"\"><server nickname=\"NewNick\" password=\"pw\">example.test:7788</server><automation " << attributes << "/></RakSAMPClient>";
+        return ReloadSettings() != 0;
+    };
+    assert(withAutomation("backend_url=\"https://example.test:3001/\" backend_certificate=\"" + digits + "\""));
+    assert(ClientOptions().backendUrl == "https://example.test:3001" && ClientOptions().backendCertificate == digits);
+    assert(SaveSettings() && ReloadSettings() && ClientOptions().backendCertificate == digits);
+    assert(!withAutomation("backend_url=\"https://example.test:3001\" backend_certificate=\"1234\""));
+    assert(!withAutomation("backend_url=\"https://\"") && !withAutomation("backend_url=\"https://:3001\"") && !withAutomation("backend_url=\"https://host/path\""));
+    assert(withAutomation("backend_url=\"http://127.0.0.1:3005\" owner_names=\"\"") && ClientOptions().backendCertificate.empty());
     assert(!NameListed("", "") && !NameListed("a,,b", "") && NameListed("a,,b", "B"));
 
     // UI requests are executed by the main loop, in order.
@@ -284,11 +299,53 @@ static int SessionCheck() {
     TerminateProcess(GetCurrentProcess(), 0); // the static HTTP queue outlives main
     return 0;
 }
+// Run by https.test.js, which serves the certificates and counts what arrives.
+static int HttpsCheck(const std::string &port, const std::string &otherPort, const std::string &certificate) {
+    const std::string base = "https://127.0.0.1:" + port, other = "https://127.0.0.1:" + otherPort, body = "{\"n\":\"" + std::string(200000, 'x') + "\"}";
+    std::string error;
+    const auto send = [&](const std::string &url, const std::string &pin, const char *method, const char *path) {
+        error.clear(); return SendBackendRequest(BackendAddress{url, pin}, method, path, strcmp(method, "GET") ? body : "", "secret-token", &error);
+    };
+    assert(!send(base, "", "POST", "/refused") && error.find("does not trust") != std::string::npos); // self-signed
+    assert(!send(base, std::string(64, '0'), "POST", "/refused") && error.find("does not match") != std::string::npos);
+    for(int i = 0; i < 20; i++) {
+        BackendResponse res = send(base, certificate, "POST", "/echo?name=%20a");
+        assert(res && res->status == 200 && error.empty() && res->body == body); // larger than one read and one TLS record
+        res = send(base, certificate, "GET", "/status");
+        assert(res && res->status == 418 && res->body == "teapot");
+    }
+    assert(!send(base, std::string(64, '0'), "POST", "/refused")); // also on a connection that is already open
+    assert(!send(base, "", "POST", "/refused"));
+    assert(!send(other, certificate, "POST", "/refused") && error.find("does not match") != std::string::npos);
+    BackendResponse res = send(base, certificate, "GET", "/redirect"); assert(res && res->status == 302);
+    assert(!send(base, certificate, "GET", "/cut") && error.empty());
+    assert(!send(base, certificate, "GET", "/cut-chunked") && error.empty());
+    ClientOptions().totalTimeoutMs = 700;
+    DWORD start = GetTickCount(); assert(!send(base, certificate, "GET", "/slow") && GetTickCount() - start < 3000);
+    start = GetTickCount(); assert(!send("https://127.0.0.1:1", certificate, "GET", "/") && error.empty() && GetTickCount() - start < 3000);
+
+    // The same through the queue and the handshake.
+    ClientOptions().totalTimeoutMs = 5000; ClientOptions().backendUrl = base; ClientOptions().backendCertificate = certificate;
+    const std::string profile = "client/tests/obj/https-" + std::to_string(GetCurrentProcessId());
+    CreateDirectoryA(profile.c_str(), NULL); SetEnvironmentVariableA("LOCALAPPDATA", profile.c_str());
+    assert(PerformSecurityHandshake(base, "HttpsBot") && g_sessionToken == "https-token");
+    int status = 0;
+    for(const DWORD end = GetTickCount() + 8000; !status && GetTickCount() < end; Sleep(5)) {
+        QueueBackendRequest("GET", "/status", "", [&](const BackendResponse &answer) { status = answer ? answer->status : -1; }, "probe");
+        PumpBackendHttp();
+    }
+    assert(status == 418);
+    DeleteFileA((profile + "/RakSAMP/device.key").c_str()); RemoveDirectoryA((profile + "/RakSAMP").c_str()); RemoveDirectoryA(profile.c_str());
+    std::cout << "HTTPS check: OK" << std::endl;
+    TerminateProcess(GetCurrentProcess(), 0); // the static HTTP queue outlives main
+    return 0;
+}
 #include "HostileDataCheck.inc"
 int main(int argc, char **argv) {
     InstallCrtGuard();
     if(argc > 1 && std::string(argv[1]) == "--hostile") return HostileDataCheck(argc > 2 ? atoi(argv[2]) : 20, argc > 3 ? (unsigned)atoi(argv[3]) : 1);
     if(argc > 2 && std::string(argv[1]) == "--supervised-child") return SupervisedChild(argv[2]);
+    if(argc > 4 && std::string(argv[1]) == "--https") return HttpsCheck(argv[2], argv[3], argv[4]);
     if(argc > 1 && std::string(argv[1]) == "--session") return SessionCheck();
     if(argc > 1 && std::string(argv[1]) == "--panels") return PanelCheck();
     if(argc > 1 && std::string(argv[1]) == "--settings") return SettingsCheck();

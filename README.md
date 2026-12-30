@@ -41,7 +41,13 @@ RakSAMP, **UIF (United Islands Freeroam)** sunucusu için geliştirilmiş otomat
 
 ### Client başka bilgisayardaysa
 
-Backend varsayılan olarak yalnızca kendi bilgisayarını dinler (`HOST=127.0.0.1`). Client'lar başka makinedeyse `.env` içinde `HOST=0.0.0.0` yap ve portu güvenlik duvarında yalnızca o adreslere aç. Trafik düz HTTP'dir; internetten geçiyorsa VPN veya tünel kullan.
+Backend varsayılan olarak yalnızca kendi bilgisayarını dinler (`HOST=127.0.0.1`). Client'lar başka makinedeyse `.env` içinde `HOST=0.0.0.0` yap ve portu güvenlik duvarında yalnızca o adreslere aç. Trafik varsayılan olarak düz HTTP'dir. İnternetten geçiyorsa HTTPS'i aç:
+
+1. `Discord/` içinde `bun make-certificate.js <sunucunun IP'si veya adı>` çalıştır. `tls/backend.crt` ve gizli `tls/backend.key` oluşur.
+2. Komutun yazdığı `TLS_CERT_FILE` ve `TLS_KEY_FILE` satırlarını `.env` dosyasına ekle, backend'i yeniden başlat.
+3. Her client'ın `RakSAMPClient.xml` dosyasında `backend_url="https://<adres>:3001"` ve `backend_certificate="<SHA-256>"` yaz.
+
+Client yalnızca bu sertifikayı kabul eder; başka sertifika görürse cihaz anahtarını ve oturumu göndermeden durur. Let's Encrypt gibi Windows'un tanıdığı bir sertifika kullanıyorsan `backend_certificate` boş kalsın. HTTPS açıkken aynı porta düz HTTP ile bağlanılamaz, yani backend ile aynı bilgisayardaki client da `https://127.0.0.1:3001` kullanır.
 
 ### Eski sürümden geçiş
 

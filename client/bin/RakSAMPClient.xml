@@ -17,8 +17,11 @@ Avalable runmodes:
 
 	<!-- owner_names: may use ?grole, ?grank and ?unlink without a leader rank.
 	     account_admins: may change the password and e-mail of the bot account with a private message (?changepass, ?email).
-	     Comma-separated player names, "" = nobody. -->
-	<automation backend_url="http://127.0.0.1:3001" connect_timeout_ms="2000" read_timeout_ms="3000" write_timeout_ms="3000" total_timeout_ms="5000" poll_interval_ms="2000" db_sync_interval_ms="60000" scan_period_ms="900000" scan_sample_ms="4000" scan_teleport_ms="3500" scan_gap_ms="2000" reconnect_ms="2000" operation_timeout_ms="1800000" queue_timeout_ms="120000" result_retry_ms="5000" war_notice_1="10" war_notice_2="3" war_notice_3="1"
+	     Comma-separated player names, "" = nobody.
+	     backend_url: http://host:port or https://host:port.
+	     backend_certificate: only for https with a self-signed certificate: the SHA-256 the backend prints when it starts.
+	     Leave it empty when Windows already trusts the certificate. -->
+	<automation backend_url="http://127.0.0.1:3001" backend_certificate="" connect_timeout_ms="2000" read_timeout_ms="3000" write_timeout_ms="3000" total_timeout_ms="5000" poll_interval_ms="2000" db_sync_interval_ms="60000" scan_period_ms="900000" scan_sample_ms="4000" scan_teleport_ms="3500" scan_gap_ms="2000" reconnect_ms="2000" operation_timeout_ms="1800000" queue_timeout_ms="120000" result_retry_ms="5000" war_notice_1="10" war_notice_2="3" war_notice_3="1"
 		owner_names="Oreyoo" account_admins="Oreyoo,hakixld,cb650r" />
 	<log objects="0" pickups="0" textlabels="0" textdraws="1" />
 	<sendrates force="0" onfoot="40" incar="40" firing="40" multiplier="1" />

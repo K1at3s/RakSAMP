@@ -5,6 +5,7 @@
 #include <string.h>
 struct RuntimeOptions {
     std::string backendUrl = "http://127.0.0.1:3001";
+    std::string backendCertificate; // SHA-256 of the only accepted HTTPS certificate; empty = Windows decides
     unsigned int connectTimeoutMs = 2000, readTimeoutMs = 3000, writeTimeoutMs = 3000, totalTimeoutMs = 5000;
     unsigned int pollIntervalMs = 2000, dbSyncIntervalMs = 60000, scanPeriodMs = 900000;
     unsigned int scanSampleMs = 4000, scanTeleportMs = 3500, scanGapMs = 2000;
@@ -16,6 +17,8 @@ struct RuntimeOptions {
     std::string ownerNames = "Oreyoo", accountAdmins = "Oreyoo,hakixld,cb650r";
 };
 inline RuntimeOptions &ClientOptions() { static RuntimeOptions options; return options; }
+struct BackendAddress { std::string url, certificate; };
+inline BackendAddress CurrentBackend() { return BackendAddress{ClientOptions().backendUrl, ClientOptions().backendCertificate}; }
 inline bool RuntimeInteger(const char *text, unsigned int low, unsigned int high, unsigned int &out) {
     if(!text || !*text) return false;
     unsigned long long value = 0;
@@ -38,10 +41,23 @@ inline bool NameListed(const std::string &list, const char *name) {
     }
     return false;
 }
+// Accepts the fingerprint as openssl, Node.js and Windows print it: hex digits, with or without colons and spaces.
+inline bool CertificateFingerprint(const char *text, std::string &out) {
+    std::string value;
+    for(const char *p = text; *p; ++p) {
+        if(*p == ':' || *p == ' ') continue;
+        const char ch = (*p >= 'A' && *p <= 'F') ? static_cast<char>(*p + 32) : *p;
+        if(!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f'))) return false;
+        value += ch;
+    }
+    if(!value.empty() && value.size() != 64) return false;
+    out = value; return true;
+}
 inline bool ValidBackendUrl(const std::string &url) {
-    if(url.compare(0, 7, "http://") != 0 || url.size() <= 7 || url.size() >= 512) return false;
-    if(url.find_first_of(" \t\r\n?#@") != std::string::npos || url[7] == '/' || url[7] == ':') return false;
-    const size_t slash = url.find('/', 7);
+    const size_t host = !url.compare(0, 8, "https://") ? 8 : 7;
+    if((host == 7 && url.compare(0, 7, "http://") != 0) || url.size() <= host || url.size() >= 512) return false;
+    if(url.find_first_of(" \t\r\n?#@") != std::string::npos || url[host] == '/' || url[host] == ':') return false;
+    const size_t slash = url.find('/', host);
     return slash == std::string::npos || slash == url.size() - 1;
 }
 #endif

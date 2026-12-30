@@ -27,6 +27,7 @@ Discord/.env.*
 Discord/*.db
 Discord/data/
 Discord/backups/
+Discord/tls/
 
 # Temp / misc
 UpgradeLog.htm

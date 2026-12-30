@@ -14,6 +14,7 @@
 ### Güvenlik
 - API istekleri artık cihaz anahtarı ve süreli oturum gerektirir; HWID'i bilmek yetmez.
 - Backend varsayılan olarak yalnızca `127.0.0.1` dinler (`HOST` ile değişir).
+- **HTTPS** (isteğe bağlı): `TLS_CERT_FILE`/`TLS_KEY_FILE`, `make-certificate.js` ve client'ta `backend_certificate`.
 - `/setallowedrole` ayarlanmamışsa grup komutlarını yalnızca yöneticiler kullanır.
 - Oyundan gelen metin Discord'da `@everyone`, `@here` veya rol etiketleyemez.
 
@@ -42,6 +43,7 @@
 ### Security
 - API requests now need a device key and an expiring session; knowing the HWID is not enough.
 - The backend listens on `127.0.0.1` only by default (`HOST` changes it).
+- **HTTPS** (optional): `TLS_CERT_FILE`/`TLS_KEY_FILE`, `make-certificate.js` and `backend_certificate` in the client.
 - Without `/setallowedrole`, only managers can use the group commands.
 - In-game text can no longer mention `@everyone`, `@here` or roles on Discord.
 
