@@ -83,6 +83,10 @@ static void TestDeviceKey() {
     assert(keys[0].size() == 64);
     for(const std::string &key : keys) assert(key == keys[0]); // clients started together agree on one key
     assert(LoadOrCreateDeviceKey(dir) == ReadDeviceKey(path));
+    const HANDLE scanner = CreateFileA(path.c_str(), GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+    assert(scanner != INVALID_HANDLE_VALUE && LoadOrCreateDeviceKey(dir).empty()); // held by another program: not replaced
+    CloseHandle(scanner);
+    assert(LoadOrCreateDeviceKey(dir) == keys[0]);
     { std::ofstream broken(path, std::ios::trunc); broken << "not-a-key"; }
     const std::string replaced = LoadOrCreateDeviceKey(dir);
     assert(replaced.size() == 64 && replaced != keys[0] && ReadDeviceKey(path) == replaced);
