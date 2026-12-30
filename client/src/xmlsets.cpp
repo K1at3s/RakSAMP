@@ -55,6 +55,8 @@ int LoadSettings()
             const char *base = automation->Attribute("backend_url");
             if(base && !ValidBackendUrl(base)) { Log("[CONFIG] Invalid backend_url"); return 0; }
             if(base) { o.backendUrl = base; while(o.backendUrl.size() > 8 && o.backendUrl.back() == '/') o.backendUrl.pop_back(); }
+            if(const char *names = automation->Attribute("owner_names")) o.ownerNames = names;
+            if(const char *names = automation->Attribute("account_admins")) o.accountAdmins = names;
             struct Option { const char *name; unsigned int *value; unsigned int low, high; } values[] = {
                 {"connect_timeout_ms", &o.connectTimeoutMs, 100, 30000}, {"read_timeout_ms", &o.readTimeoutMs, 100, 30000},
                 {"write_timeout_ms", &o.writeTimeoutMs, 100, 30000}, {"total_timeout_ms", &o.totalTimeoutMs, 100, 60000},

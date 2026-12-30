@@ -131,6 +131,20 @@ static int SettingsCheck() {
     assert(text.str().find("keep me") != std::string::npos && text.str().find("teleport name=\"A\"") != std::string::npos);
     assert(GetFileAttributesA("RakSAMPClient.xml.tmp") == INVALID_FILE_ATTRIBUTES);
 
+    // Only the names in the settings may touch the bot account.
+    iAreWeConnected = iGameInited = iSpawned = 1; g_myPlayerID = 1; g_isEngineActive = true;
+    const auto pm = [](const char *from, const char *command) {
+        ClientReplay().commands.clear(); Message(std::string(">> PM from ") + from + "(7) (TAG): " + command);
+        return Contains(ClientReplay().commands, "/changepass") || Contains(ClientReplay().commands, "/email");
+    };
+    assert(pm("OREYOO", "?changepass x") && pm("cb650r", "?email x") && !pm("Boss", "?changepass x")); // not in the XML: defaults
+    std::ofstream("RakSAMPClient.xml") << "<RakSAMPClient clientversion=\"0.3.7\" followplayer=\"\"><server nickname=\"NewNick\" password=\"pw\">example.test:7788</server>"
+        "<automation backend_url=\"http://127.0.0.1:3005\" owner_names=\"\" account_admins=\"Boss , Second\"/></RakSAMPClient>";
+    assert(ReloadSettings());
+    assert(pm("boss", "?changepass x") && pm("Second", "?email x") && !pm("Oreyoo", "?changepass x") && !pm("Sec", "?email x"));
+    assert(SaveSettings() && ReloadSettings() && ClientOptions().accountAdmins == "Boss , Second" && ClientOptions().ownerNames.empty());
+    assert(!NameListed("", "") && !NameListed("a,,b", "") && NameListed("a,,b", "B"));
+
     // UI requests are executed by the main loop, in order.
     UiApplySettings("PumpNick", "example.test", 7788, "http://127.0.0.1:3005");
     assert(!strcmp(settings.server.szNickname, "NewNick"));

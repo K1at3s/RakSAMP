@@ -2,6 +2,7 @@
 #define RUNTIME_OPTIONS_H
 #include <string>
 #include <cstdlib>
+#include <string.h>
 struct RuntimeOptions {
     std::string backendUrl = "http://127.0.0.1:3001";
     unsigned int connectTimeoutMs = 2000, readTimeoutMs = 3000, writeTimeoutMs = 3000, totalTimeoutMs = 5000;
@@ -10,6 +11,9 @@ struct RuntimeOptions {
     unsigned int reconnectMs = 2000, operationTimeoutMs = 1800000, queueTimeoutMs = 120000, resultRetryMs = 5000;
     unsigned int warNotice1 = 10, warNotice2 = 3, warNotice3 = 1;
     size_t operationQueueLimit = 24, resultQueueLimit = 100;
+    // Comma-separated player names; empty = nobody. Owners may use ?grole, ?grank and ?unlink without
+    // a leader rank. Account admins may change the bot's password and e-mail with a private message.
+    std::string ownerNames = "Oreyoo", accountAdmins = "Oreyoo,hakixld,cb650r";
 };
 inline RuntimeOptions &ClientOptions() { static RuntimeOptions options; return options; }
 inline bool RuntimeInteger(const char *text, unsigned int low, unsigned int high, unsigned int &out) {
@@ -21,6 +25,18 @@ inline bool RuntimeInteger(const char *text, unsigned int low, unsigned int high
     }
     if(value < low) return false;
     out = static_cast<unsigned int>(value); return true;
+}
+inline bool NameListed(const std::string &list, const char *name) {
+    if(!name || !*name) return false;
+    for(size_t at = 0; at <= list.size();) {
+        size_t end = list.find(',', at); if(end == std::string::npos) end = list.size();
+        size_t first = at, last = end;
+        while(first < last && list[first] == ' ') first++;
+        while(last > first && list[last - 1] == ' ') last--;
+        if(last > first && !_stricmp(list.substr(first, last - first).c_str(), name)) return true;
+        at = end + 1;
+    }
+    return false;
 }
 inline bool ValidBackendUrl(const std::string &url) {
     if(url.compare(0, 7, "http://") != 0 || url.size() <= 7 || url.size() >= 512) return false;

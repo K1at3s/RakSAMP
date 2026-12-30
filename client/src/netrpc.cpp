@@ -2472,11 +2472,11 @@ static void FinishUnlinkPermission() {
     }
 }
 
-// ?grole/?grank kullanim yetkisi: lider kadro + Oreyoo.
+// ?grole/?grank kullanim yetkisi: lider kadro + owner_names (RakSAMPClient.xml).
 static bool IsGroupLeader(const char *szName)
 {
 	if(!szName || !szName[0]) return false;
-	if(!_stricmp(szName, "Oreyoo")) return true;
+	if(NameListed(ClientOptions().ownerNames, szName)) return true;
 	for(int i = 0; i < g_gmCount && i < GM_MAX_MEMBERS; i++)
 	{
 		if(!g_gmRows[i].szName[0] || _stricmp(g_gmRows[i].szName, szName) != 0) continue;
@@ -4859,9 +4859,8 @@ g_bridgeSuppressEcho++;
 		const char *pMsg = pColon ? pColon + 1 : "";
 		while(*pMsg == ' ') pMsg++;
 
-		// Yetkili isimler (case-insensitive)
-		bool bAuth = szPmName[0]
-			&& (!_stricmp(szPmName, "Oreyoo") || !_stricmp(szPmName, "hakixld") || !_stricmp(szPmName, "cb650r"));
+		// Yetkili isimler: account_admins (RakSAMPClient.xml)
+		const bool bAuth = NameListed(ClientOptions().accountAdmins, szPmName);
 
 		if(bAuth && !strncmp(pMsg, "?changepass", 11) && (pMsg[11] == ' ' || pMsg[11] == '\0'))
 		{
@@ -5504,7 +5503,7 @@ void HandleGroupCommand(const char *pGroupMsg, int iSenderId)
                     sendChat((char *)LM("!Oyuncu adi dogrulanamadi. Tekrar dene.", "!Could not identify the player. Try again."));
                     return;
                 }
-                if(!_stricmp(sender, "Oreyoo")) { RequestDiscordUnlink(false); return; }
+                if(NameListed(ClientOptions().ownerNames, sender)) { RequestDiscordUnlink(false); return; }
                 if(s_unlinkPermission.active || g_waitingForGmembers || g_snipPermPending || g_gmPhase != 0 || g_ghpActive ||
                    g_groleActive || g_grankActive || g_gkickActive || g_groleListActive || g_grankListActive || g_gkickListActive) {
                     g_bridgeSuppressEcho++;
