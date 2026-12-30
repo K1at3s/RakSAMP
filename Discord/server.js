@@ -20,6 +20,7 @@ const { createWarHistory } = require('./utils/warHistory');
 const { saveRoster } = require('./utils/memberActivity');
 const { pruneAudit } = require('./utils/commandAudit');
 const { loadTls, createListener } = require('./utils/tls');
+const { createDailyBackup, runBackup, findMysqlBin } = require('./utils/dailyBackup');
 const warResultDelivery = createWarResultDelivery(db.execute);
 const warHistory = createWarHistory(db);
 
@@ -1786,12 +1787,34 @@ async function notifyPresence(hwid, { online, since, minutes }) {
         : L(guild, `⚠️ **${name}** yanıt vermiyor. Son görülme: <t:${at}:R>`, `⚠️ **${name}** stopped responding. Last seen: <t:${at}:R>`) });
 }
 
+// Database backups concern the owner of the backend, not every linked server.
+async function notifyBackup(ok) {
+    const guild = await guildUtils.getGuild(OWNER_GUILD_ID).catch(() => null);
+    const channel = await client.channels.fetch(OWNER_LOG_CHANNEL_ID);
+    await channel.send({ content: ok
+        ? L(guild, '✅ Veritabanı yedeği yeniden alınıyor.', '✅ Database backups work again.')
+        : L(guild, '⚠️ Veritabanı yedeği alınamadı. Nedeni backend konsolunda; saatte bir yeniden denenecek.', '⚠️ The database backup failed. The reason is in the backend console; it is tried again every hour.') });
+}
+
+function startDailyBackup() {
+    const { hour, keepDays, directory, mysqlBin } = config.BACKUP;
+    if (hour === null) return;
+    const check = createDailyBackup({
+        hour, directory, database: config.MYSQL.database,
+        run: async () => runBackup({ mysql: config.MYSQL, directory, keepDays, mysqlBin: mysqlBin || await findMysqlBin(db) }),
+        notify: ok => notifyBackup(ok).catch(err => console.error('Yedek bildirimi gonderilemedi:', err.message))
+    });
+    console.log(`💾 Gunluk yedek acik: saat ${String(hour).padStart(2, '0')}:00, ${keepDays} gun saklanir (${directory})`);
+    check();
+    setInterval(check, 10 * 60000);
+}
+
 function start() {
     process.on('unhandledRejection', err => console.error('Yakalanmamis hata:', err));
     let tls; // never fall back to plain HTTP when a certificate was asked for
     try { tls = loadTls(config.TLS); }
     catch (err) { console.error('HTTPS baslatilamadi:', err.message); process.exit(1); }
-    initDatabase();
+    initDatabase().then(startDailyBackup);
     setInterval(createPresenceMonitor({ lastSeen: lastPoll, notify: notifyPresence }), 30000);
     connectDiscord(() => new REST().setToken(config.DISCORD_BOT_TOKEN).get(Routes.gatewayBot()));
     createListener(app, tls).listen(config.PORT, config.HOST, () => {

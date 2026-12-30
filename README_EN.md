@@ -55,6 +55,10 @@ The client accepts this certificate only; when it sees another one it stops befo
 - Approved devices need no new approval; their device key is stored on the first connection. Start your own clients right after the update.
 - New tables and columns are added when the backend starts; take a backup first anyway.
 
+### Automatic database backup
+
+With `BACKUP_HOUR=5` in `.env` the backend writes a backup to `Discord/backups/` at that hour every day and deletes those older than 14 days. If it fails, it reports once in the log channel and tries again every hour. Details and restoring: [BACKUP-RESTORE.md](Discord/BACKUP-RESTORE.md).
+
 ### Restarting after a crash
 
 - **Client:** run `client/Watch-RakSAMPClient.ps1` instead of the exe (right click → Run with PowerShell). It starts the client again when it crashes, hangs for two minutes or cannot reach the backend, waiting from 10 seconds up to 5 minutes in between.

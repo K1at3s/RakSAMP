@@ -1,5 +1,8 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const mysql = require('mysql2/promise');
 const { migrateHwid } = require('./migrateHwid');
 const { createWarResultDelivery } = require('./utils/warResultDelivery');
@@ -114,6 +117,20 @@ async function main() {
         await db.execute("INSERT INTO command_audit (id, guild_id, user_id, command, status, created_at) VALUES ('old','guild','2','pm','sent','2020-01-01')");
         await pruneAudit();
         assert.deepEqual((await db.execute('SELECT id, status FROM command_audit')).map(row => [row.id, row.status]), [['1', 'succeeded']]);
+
+        // The backup the backend makes by itself: a full dump with its checksum, and a readable reason on failure.
+        const { runBackup, findMysqlBin, newestBackup } = require('./utils/dailyBackup');
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'raksamp-backup-'));
+        try {
+            const job = { mysql: { ...options, database: schema }, directory, keepDays: 14, mysqlBin: process.env.MYSQL_BIN || await findMysqlBin(db), timeout: 60000 };
+            const file = await runBackup(job);
+            const dump = fs.readFileSync(file);
+            assert.ok(dump.includes('CREATE TABLE `group_members`') && dump.includes('INSERT INTO `group_members`') && /Dump completed/.test(dump.subarray(-200)));
+            assert.equal(fs.readFileSync(`${file}.sha256`, 'utf8').split(' ')[0], crypto.createHash('sha256').update(dump).digest('hex'));
+            assert.ok(newestBackup(directory, schema) > Date.now() - 60000);
+            await assert.rejects(runBackup({ ...job, mysql: { ...job.mysql, port: 1 } }), /mysqldump failed/);
+            assert.equal(fs.readdirSync(directory).length, 2);
+        } finally { fs.rmSync(directory, { recursive: true }); }
 
         // New server settings survive a round trip.
         await Guild.create({ guildId: 'settings', linkedHwids: ['X'] });

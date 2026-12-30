@@ -7,6 +7,7 @@
 - **Pencere (Dear ImGui)**: canlı log, zone listesi ve haritası, üye listesi, savaş sayacı, ışınlanma noktaları, ayarlar ve araçlar.
 - **Savaş geçmişi**: `/warstats`, `/leaderboard`; savaş başlayınca bir kez uyarı (`/waralert`, isteğe bağlı rol etiketi).
 - **Otomatik yeniden başlatma**: `client/Watch-RakSAMPClient.ps1` ve `Discord/supervise.js` çöken client veya backend'i yeniden açar.
+- **Günlük veritabanı yedeği**: `.env` içinde `BACKUP_HOUR`; hata olursa log kanalına haber verir.
 - **`/activity`**, **`/bots`**, **`/audit`**, **`/remote`** komutları; bot iki dakika ses vermezse bot-commands kanalına uyarı.
 - **`?zsnip` yeni hedef**: çalışan zinciri iptal edip yenisini başlatır (bot veya zinciri başlatan kişi).
 - **`owner_names` / `account_admins`**: koda gömülü yetkili isimler `RakSAMPClient.xml` ayarına taşındı.
@@ -36,6 +37,7 @@
 - **Window (Dear ImGui)**: live log, zone list and map, member list, war clock, teleports, settings and tools.
 - **War history**: `/warstats`, `/leaderboard`; one alert when a war starts (`/waralert`, optional role mention).
 - **Automatic restart**: `client/Watch-RakSAMPClient.ps1` and `Discord/supervise.js` start a crashed client or backend again.
+- **Daily database backup**: `BACKUP_HOUR` in `.env`; a failure is reported in the log channel.
 - **`/activity`**, **`/bots`**, **`/audit`** and **`/remote`** commands; a notice in the bot-commands channel when the bot is silent for two minutes.
 - **`?zsnip` with a new target** cancels the running chain and starts the new one (the bot or the person who started the chain).
 - **`owner_names` / `account_admins`**: the hard-coded player names moved to `RakSAMPClient.xml`.

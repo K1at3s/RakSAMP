@@ -4,7 +4,13 @@ The backup scripts dump only the selected database and save files under `Discord
 
 The default MySQL client location is `C:/Program Files/MySQL/MySQL Server 8.4/bin`. Pass `-MySqlBin` if yours is elsewhere. If `RAKSAMP_DB_PASSWORD` is not set, the scripts prompt for the password as a secure input; they pass it to the MySQL process through its environment, never as a command-line argument.
 
-## Create a backup
+## Automatic daily backup
+
+Set `BACKUP_HOUR` in `.env` (for example `BACKUP_HOUR=5`) and restart the backend. It then runs `Backup-MySql.ps1` itself once a day with the MySQL settings from `.env`; no scheduled task is needed. When the backend was off at that hour, the backup is made as soon as it runs again. `BACKUP_KEEP_DAYS` (14) and `BACKUP_DIR` (`backups`) can be changed. If a backup fails, one message goes to the owner's log channel, the reason is written to the backend console and it is tried again every hour.
+
+Copy the folder to another disk from time to time: a backup on the same disk does not survive a disk failure.
+
+## Create a backup by hand
 
 From `Discord/`:
 
@@ -14,7 +20,7 @@ From `Discord/`:
 
 For Oasis, use `-Database raksamp_oasis`. A backup is a timestamped SQL dump plus a SHA-256 sidecar. The script uses a consistent InnoDB snapshot, includes routines, triggers and events, and removes matching backups older than 14 days. Override that with `-RetentionDays` or choose another folder with `-BackupDirectory`.
 
-For a scheduled task that must run without an interactive password prompt, create a MySQL login path once. MySQL stores it in the current Windows user profile:
+To use a Windows scheduled task instead of the backend, the script must run without a password prompt. Create a MySQL login path once. MySQL stores it in the current Windows user profile:
 
 ```powershell
 & 'C:/Program Files/MySQL/MySQL Server 8.4/bin/mysql_config_editor.exe' set --login-path=raksamp-backup --host=127.0.0.1 --user=raksamp --password

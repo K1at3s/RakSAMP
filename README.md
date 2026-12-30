@@ -55,6 +55,10 @@ Client yalnızca bu sertifikayı kabul eder; başka sertifika görürse cihaz an
 - Onaylı cihazlar yeniden onay istemez; ilk bağlantıda cihaz anahtarı kaydedilir. Bu yüzden güncellemeden sonra kendi client'larını hemen başlat.
 - Yeni tablolar ve kolonlar backend açılışında kendiliğinden eklenir; yine de önce yedek al.
 
+### Otomatik veritabanı yedeği
+
+`.env` içinde `BACKUP_HOUR=5` yazarsan backend her gün o saatte `Discord/backups/` klasörüne yedek alır, 14 günden eskileri siler. Alamazsa log kanalına bir kez haber verir ve saatte bir yeniden dener. Ayrıntı ve geri yükleme: [BACKUP-RESTORE.md](Discord/BACKUP-RESTORE.md).
+
 ### Çökünce kendiliğinden yeniden başlatma
 
 - **Client:** exe'yi açmak yerine `client/Watch-RakSAMPClient.ps1` dosyasını çalıştır (sağ tık → PowerShell ile çalıştır). Client çökerse, iki dakika donarsa veya backend'e ulaşamazsa yeniden başlatır; arada 10 saniyeden 5 dakikaya kadar artan süre bekler.

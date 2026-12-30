@@ -145,6 +145,33 @@ client.channels.fetch = async id => ({ id, send: async message => sent.push({ id
         assert.strictEqual(logins, 1);
         client.login = login; console.error = error;
     }
+    // Daily backup: due once a day, made up for when missed, one notice per streak of failures.
+    {
+        const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+        const { createDailyBackup, lastDue } = require('./utils/dailyBackup');
+        const directory = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'raksamp-backup-')), 'backups');
+        const at = (day, hour, minute = 0) => new Date(2026, 5, day, hour, minute).getTime();
+        assert.strictEqual(lastDue(4, at(10, 4)), at(10, 4)); assert.strictEqual(lastDue(4, at(10, 3, 59)), at(9, 4)); assert.strictEqual(lastDue(23, at(1, 1)), new Date(2026, 4, 31, 23).getTime());
+        let clock = at(10, 12), broken = false, runs = 0; const notices = [];
+        const save = name => { fs.mkdirSync(directory, { recursive: true }); fs.writeFileSync(path.join(directory, name), 'x'); fs.utimesSync(path.join(directory, name), clock / 1000, clock / 1000); };
+        const check = createDailyBackup({ hour: 4, directory, database: 'raksamp', now: () => clock, notify: async ok => notices.push(ok), run: async () => {
+            runs++; await new Promise(setImmediate);
+            if (broken) throw new Error('selftest failure');
+            save(`raksamp-202606${String(new Date(clock).getDate()).padStart(2, '0')}T0400000${String(runs).padStart(2, '0')}Z.sql`); return 'x';
+        } });
+        assert.deepStrictEqual(await Promise.all([check(), check()]), [true, false]); // no folder yet; never two at once
+        assert.strictEqual(await check(), false);
+        clock = at(11, 3, 59); assert.strictEqual(await check(), false);
+        save('raksamp_oasis-20260611T040000000Z.sql'); save('raksamp-20260611T040000000Z.sql.partial'); // not backups of this database
+        const { error } = console; console.error = () => {};
+        clock = at(11, 4); broken = true; assert.strictEqual(await check(), false);
+        clock = at(11, 4, 50); assert.strictEqual(await check(), false); assert.strictEqual(runs, 2);
+        clock = at(11, 5, 1); assert.strictEqual(await check(), false); assert.strictEqual(runs, 3); assert.deepStrictEqual(notices, [false]);
+        console.error = error;
+        clock = at(11, 7); broken = false; assert.strictEqual(await check(), true); assert.deepStrictEqual(notices, [false, true]);
+        clock = at(14, 1); assert.strictEqual(await check(), true); assert.strictEqual(await check(), false);
+        fs.rmSync(path.dirname(directory), { recursive: true });
+    }
     console.log('Features: OK — war history, start alert, bot selection, offline notice, activity report, audit privacy, TR/EN replies.');
     process.exit(0); // discord.js keeps timers alive
 })().catch(error => { console.log = console.info; console.info(error); process.exit(1); });
